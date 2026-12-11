@@ -610,7 +610,7 @@ const hhmm_ = function (t) { const p = String(t || '').split(':'); return Number
 function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
   if (!hubSS_()) return;
-  try { hubAvvisiRichieste_(); hubBancaOre_(); } catch (e) { console.log('Richieste: ' + e); }
+  try { hubAvvisiRichieste_(); hubBancaOre_(); hubAvvisiMessaggi_(); } catch (e) { console.log('Richieste/messaggi: ' + e); }
   if (m < 9 * 60 + 30) return;
   const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
@@ -699,5 +699,28 @@ function hubBancaOre_() {
     const p = k.split('|'), deve = saldo[k] < 0 ? p[0] : p[1], a = saldo[k] < 0 ? p[1] : p[0], ore = Math.abs(saldo[k]);
     hubPush_(deve, 'Ore da restituire', 'Devi ancora ' + ore + ' h a ' + a.split(' ')[0] + ': pareggiale entro fine mese.');
     hubPush_(a, 'Ore da recuperare', a.split(' ')[0] === '' ? '' : deve.split(' ')[0] + ' ti deve ancora ' + ore + ' h: pareggiate entro fine mese.');
+  });
+}
+
+/* ---------- bacheca: notifiche dei messaggi (dentro hubPromemoria) ---------- */
+function hubAvvisiMessaggi_() {
+  const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_m_t') || Date.now()) - 90000, ora = Date.now();
+  const nuovi = fbCambiati_('messaggi', dal);
+  pr.setProperty('hub_m_t', String(ora));
+  if (!nuovi.length) return;
+  const c = CacheService.getScriptCache(), staff = hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; });
+  const membri = function (g) {
+    return staff.filter(function (s) { const r = String(s.Ruolo).toLowerCase();
+      return g === 'generale' || r === 'titolare' || r === 'responsabile' || (g === 'casse' && r === 'cassiere') || (g === 'rider' && r === 'rider'); }).map(function (s) { return s.Nome; });
+  };
+  const nomeG = { generale: 'Generale', casse: 'Casse', rider: 'Rider', responsabili: 'Responsabili' };
+  nuovi.forEach(function (m) {
+    const k = 'hm_' + m.id + '_' + m.stato; if (c.get(k)) return; c.put(k, '1', 21600);
+    const testo = String(m.testo || '').slice(0, 120), chi = String(m.autore || '').split(' ')[0];
+    if (m.stato === 'attesa') staff.filter(function (s) { return String(s.Ruolo).toLowerCase() === 'titolare'; })
+      .forEach(function (s) { hubPush_(s.Nome, 'Messaggio da confermare', chi + ' → ' + nomeG[m.gruppo] + ': ' + testo); });
+    else if (m.stato === 'pubblicato') membri(m.gruppo).forEach(function (n) {
+      if (n !== m.autore) hubPush_(n, (m.importante ? 'AVVISO IMPORTANTE · ' : '') + nomeG[m.gruppo], chi + ': ' + testo);
+    });
   });
 }

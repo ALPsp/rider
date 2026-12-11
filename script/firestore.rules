@@ -130,6 +130,20 @@ service cloud.firestore {
           || (resource.data.get('sostituto', '') == chi() && resource.data.stato == 'attesa_sostituto' && request.resource.data.stato in ['attesa_resp', 'rifiutata'])
           || (resource.data.nome == chi() && resource.data.stato in ['attesa_sostituto', 'attesa_resp', 'attesa_titolare'] && request.resource.data.stato == 'annullata'));
     }
+    // bacheca: gruppi generale / casse / rider / responsabili; i messaggi dei non titolari partono dopo la conferma di Andrea
+    function gruppi() { return sa().r == 'rider' ? ['generale', 'rider'] : (sa().r == 'cassiere' ? ['generale', 'casse'] : ['generale', 'casse', 'rider', 'responsabili']); }
+    match /messaggi/{id} {
+      allow read: if staff() && (titolare() || resource.data.autore == chi() || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()));
+      allow create: if staff() && request.resource.data.autore == chi() && request.resource.data.gruppo in gruppi()
+        && request.resource.data.testo is string && request.resource.data.testo.size() <= 800
+        && request.resource.data.stato == (titolare() ? 'pubblicato' : 'attesa')
+        && (titolare() || request.resource.data.importante == false);
+      allow update: if staff() && (titolare()
+        || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['letti'])
+            && request.resource.data.letti.diff(resource.data.letti).affectedKeys().hasOnly([chi()])));
+      allow delete: if titolare() || (staff() && resource.data.autore == chi() && resource.data.stato == 'attesa');
+    }
     match /push/{nome} {
       allow create, update: if staff() && nome == chi() && request.resource.data.keys().hasOnly(['tok', 'agg', 'ua'])
         && request.resource.data.tok is string && request.resource.data.tok.size() < 600;
