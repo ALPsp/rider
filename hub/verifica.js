@@ -69,7 +69,8 @@ window.Verifica = (function () {
   function calcola() {
     const nomi = Object.keys(A.orari()).sort(), out = [];
     const tutti = new Set(nomi.concat(timb.map(x => x.nome)));
-    Array.from(tutti).sort().forEach(n => giorniMese(mese).forEach(k => { if (k > A.oggi()) return; const g = giorno(n, k); if (g.t.length || g.coppie.length || g.assenze.length) out.push(g); }));
+    const primo = {}; timb.forEach(x => { if (!primo[x.nome] || x.data < primo[x.nome]) primo[x.nome] = x.data; });   // si controlla da quando la persona usa l'hub
+    Array.from(tutti).sort().forEach(n => giorniMese(mese).forEach(k => { if (k > A.oggi() || !primo[n] || k < primo[n]) return; const g = giorno(n, k); if (g.t.length || g.coppie.length || g.assenze.length) out.push(g); }));
     return out;
   }
   function disegna() {

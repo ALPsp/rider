@@ -15,6 +15,8 @@
 <style>
 :root{--lime:#cbd300;--lime2:#f4f6cc;--rosso:#c42a23;--ink:#1f1a17;--muted:#6b625b;--bg:#f5f2ec;--line:#e8e2d9}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button,a,.task,.day,[data-go],label.chips label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .08s ease,filter .08s ease}
+button:active,a:active,.task:active,.day:active{transform:scale(.97);filter:brightness(.95)}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
 button{font-family:inherit;color:inherit}
 h1,h2{font-family:Fredoka,sans-serif;font-weight:600;margin:0}
@@ -270,6 +272,20 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (!r.ok) throw new Error(r.e); return r.r;
   }
 
+
+  /* ---------- tocchi solidi: tic sonoro e vibrazione (dove il telefono la permette) ---------- */
+  let AC = null;
+  function tic(forte) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(forte ? 25 : 8);
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+      o.type = 'square'; o.frequency.value = forte ? 1400 : 2200; g.gain.setValueAtTime(forte ? 0.08 : 0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.05);
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.task,.day,[data-go],[data-gr]') && !e.target.closest('#tb')) tic(false); }, { passive: true });
+
   /* ---------- AVVIO ---------- */
   async function avvio() {
     const cache = JSON.parse(localStorage.getItem('hub_me') || 'null');
@@ -345,7 +361,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (me.r === 'titolare') on(q('messaggi', fs.where('stato', '==', 'attesa')), s => { msgAttesa = {}; s.forEach(d => { msgAttesa[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
     on(fs.collection(db, 'staffEccezioni'), s => { ecc = {}; s.forEach(d => { ecc[d.id] = d.data(); }); calcolaTurni(); renderEcc(); });
     on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
-    on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); });
+    on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
     if (capo()) {
       on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
@@ -463,7 +479,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   });
   function spunta(m, foto) {
     const id = oggi() + '__' + me.nome + '__' + m.id, now = Date.now();
-    spunte[m.id] = { mid: m.id, ms: now, foto }; render();       // subito a schermo, anche senza rete
+    spunte[m.id] = { mid: m.id, ms: now, foto }; tic(true); render();       // subito a schermo, anche senza rete
     F.fs.setDoc(F.fs.doc(F.db, 'spunte', id), { nome: me.nome, mid: m.id, titolo: m.titolo, data: oggi(), ms: now, agg: now, foto }).catch(() => { delete spunte[m.id]; render(); toast('Spunta non salvata', 1); });
     return id;
   }
@@ -510,7 +526,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (!libero && dist > RAGGIO && dist - Math.min(acc, 40) > RAGGIO) { arc.style.strokeDashoffset = C; renderTurno(); return toast(`Sei a ${dist} m dalla pizzeria: per timbrare devi essere qui`, 1); }
     const ult = timbr[timbr.length - 1], tipo = ult && ult.tipo === 'entrata' ? 'uscita' : 'entrata', now = Date.now();
     const doc = { nome: me.nome, r: me.r, tipo, quando: F.fs.serverTimestamp(), ms: now, agg: now, data: oggi(), lat: c.latitude, lng: c.longitude, acc, dist, off: !navigator.onLine };
-    timbr.push(Object.assign({}, doc)); renderTurno();                      // subito a schermo
+    timbr.push(Object.assign({}, doc)); tic(true); renderTurno();                      // subito a schermo
     F.fs.addDoc(F.fs.collection(F.db, 'timbrature'), doc).catch(() => { timbr.pop(); renderTurno(); toast('Timbratura non salvata: riprova', 1); });
     $('#tbL').textContent = tipo === 'entrata' ? 'Entrata ' + hm(new Date(now)) : 'Uscita ' + hm(new Date(now));
     $('#tbH').textContent = tipo === 'entrata' ? 'Buon lavoro!' : 'A presto!';
