@@ -558,7 +558,7 @@ function hubPush_(nome, titolo, testo) {
 /** Prova dall'editor: manda una notifica ad Andrea. */
 function provaNotifica() { console.log('Inviata: ' + hubPush_('Andrea Colnago', 'ALP HUB', 'Le notifiche funzionano ✓')); }
 
-/** Orari settimanali fissi (dai PDF "ORARI INVERNALI" casse e rider). Si cambiano nella scheda "Orari settimanali". */
+/** Orari settimanali fissi (PDF "ORARI INVERNALI" casse e rider + turni previsti dei responsabili). Si cambiano nella scheda "Orari settimanali". */
 const HUB_ORARI = [
   ['Camilla Bonfanti', 'MAR', '17:00', '22:00'], ['Camilla Bonfanti', 'VEN', '17:00', '22:30'], ['Camilla Bonfanti', 'SAB', '17:00', '22:30'], ['Camilla Bonfanti', 'DOM', '17:30', '20:30'],
   ['Lorenzo Finazzi', 'GIO', '17:00', '22:00'], ['Lorenzo Finazzi', 'VEN', '18:00', '20:00'], ['Lorenzo Finazzi', 'SAB', '11:30', '14:30'], ['Lorenzo Finazzi', 'DOM', '17:00', '22:00'],
@@ -569,7 +569,17 @@ const HUB_ORARI = [
   ['Simone Ferrari', 'MER', '17:30', '22:00'], ['Simone Ferrari', 'SAB', '18:00', '22:00'], ['Simone Ferrari', 'DOM', '18:30', '22:00'],
   ['Niccolò Duca', 'GIO', '18:00', '21:00'], ['Niccolò Duca', 'VEN', '18:30', '21:30'], ['Niccolò Duca', 'SAB', '18:00', '22:30'], ['Niccolò Duca', 'DOM', '18:00', '22:00'],
   ['Filippo Bosisio', 'GIO', '17:30', '22:00'], ['Filippo Bosisio', 'VEN', '17:30', '22:00'], ['Filippo Bosisio', 'SAB', '18:30', '21:30'], ['Filippo Bosisio', 'DOM', '18:30', '21:30'],
-  ['Daniel Terzi', 'SAB', '18:30', '22:00'], ['Daniel Terzi', 'DOM', '18:00', '21:30']];
+  ['Daniel Terzi', 'SAB', '18:30', '22:00'], ['Daniel Terzi', 'DOM', '18:00', '21:30'],
+  // responsabili (dal file timbrature di novembre, turno previsto)
+  ['Marco Anselmi', 'LUN', '10:30', '14:30'], ['Marco Anselmi', 'LUN', '16:30', '22:30'], ['Marco Anselmi', 'GIO', '10:30', '14:30'], ['Marco Anselmi', 'GIO', '16:30', '22:30'],
+  ['Marco Anselmi', 'VEN', '10:30', '14:30'], ['Marco Anselmi', 'VEN', '16:30', '22:30'], ['Marco Anselmi', 'SAB', '11:00', '14:30'], ['Marco Anselmi', 'SAB', '16:30', '22:30'], ['Marco Anselmi', 'DOM', '16:30', '22:30'],
+  ['Mattia Ghilardi', 'MAR', '10:30', '14:30'], ['Mattia Ghilardi', 'MAR', '16:30', '22:30'], ['Mattia Ghilardi', 'MER', '10:30', '14:00'], ['Mattia Ghilardi', 'MER', '17:00', '22:30'],
+  ['Mattia Ghilardi', 'GIO', '10:30', '14:00'], ['Mattia Ghilardi', 'GIO', '17:00', '22:30'], ['Mattia Ghilardi', 'VEN', '10:30', '14:00'], ['Mattia Ghilardi', 'VEN', '17:00', '22:30'],
+  ['Mattia Ghilardi', 'SAB', '11:00', '14:00'], ['Mattia Ghilardi', 'SAB', '17:00', '22:30'],
+  ['Antonello La Torre', 'LUN', '10:30', '14:30'], ['Antonello La Torre', 'LUN', '17:00', '22:30'], ['Antonello La Torre', 'MAR', '10:30', '14:30'], ['Antonello La Torre', 'MAR', '17:00', '22:30'],
+  ['Antonello La Torre', 'MER', '10:30', '14:30'], ['Antonello La Torre', 'MER', '17:00', '22:30'], ['Antonello La Torre', 'VEN', '10:30', '14:30'], ['Antonello La Torre', 'VEN', '17:00', '22:30'],
+  ['Antonello La Torre', 'SAB', '11:00', '14:30'], ['Antonello La Torre', 'SAB', '16:30', '22:30'], ['Antonello La Torre', 'DOM', '16:30', '22:30'],
+  ['Michela Anselmi', 'LUN', '10:30', '14:30'], ['Michela Anselmi', 'MAR', '10:30', '14:30'], ['Michela Anselmi', 'MER', '10:30', '14:30'], ['Michela Anselmi', 'GIO', '10:30', '14:30'], ['Michela Anselmi', 'VEN', '10:30', '14:30']];
 const HUB_GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
 
 /** Ogni mattina: crea i turni dei prossimi 21 giorni dalla scheda "Orari settimanali" (niente Fluida).
