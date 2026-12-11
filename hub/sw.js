@@ -1,5 +1,5 @@
 /* ALP HUB: si apre subito dalla copia salvata, poi si aggiorna in silenzio. */
-const C = 'hub-v3';
+const C = 'hub-v4';
 const BASE = ['./', 'manifest.json', '../fb.js', 'marchio.png', 'icone/icona-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(BASE))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('hub-') && x !== C).map(x => caches.delete(x))))); self.clients.claim(); });

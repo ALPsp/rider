@@ -53,8 +53,12 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Prima di cancellare dati chiedi conferma; prima di dire che una cosa esiste, controlla.
 
 ## ALP HUB (app unica staff) — cartella `hub/`
-- Indirizzo: https://alpsp.github.io/rider/hub/ · stessa Firebase e stesso script dell'app rider.
-- Accesso: nome + PIN (scheda Foglio `Staff`), lo script scrive `staffAccessi/<uid>` (nome, r = titolare|responsabile|cassiere|rider).
-- Firebase: `staffTurni` (dallo script: scheda `Orari settimanali` → `Turni staff`, ogni mattina alle 6; Fluida NON si usa più), `timbrature`, `mansioni` (le scrive il titolare dall'app), `spunte`, `fotoMansioni` (→ Drive "ALP HUB – Foto mansioni").
-- Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub`, `installaHub2`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min, `hubPromemoria` ogni minuto, `hubSettimana` alle 6). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
-- Regole timbratura: raggio GPS 50 m, tieni premuto 4 s, posizione letta solo al momento della timbratura. Cache: alza `hub/sw.js` hub-vN a ogni modifica.
+- Indirizzo: https://alpsp.github.io/rider/hub/ · stessa Firebase e stesso script dell'app rider, ma il personale sta nel Foglio separato
+  "ALP HUB – Dipendenti" (id nella proprietà script `HUB_FOGLIO`): schede Staff (PIN), Orari settimanali, Eccezioni, Timbrature, Spunte.
+- Accesso: nome + PIN (scheda Staff), lo script scrive `staffAccessi/<uid>` (nome, r = titolare|responsabile|cassiere|rider).
+- Orari: settimana tipo che vale SEMPRE (finché Andrea non la cambia dall'app o la persona è Attivo=NO) → Firebase `staffOrari/<nome>` (LUN..DOM, "17:00-22:00", due turni con virgola).
+  Eccezioni → `staffEccezioni/<aaaa-mm-gg>` (chiuso, speciali = JSON {nome: "orario" | "+orario in più" | "" riposo}). Si modificano dall'app (Gestione, solo titolari); il Foglio è una copia.
+- Altro su Firebase: `timbrature`, `mansioni`, `spunte`, `fotoMansioni` (→ Drive "ALP HUB – Foto mansioni"), `push/<nome>` (token notifiche).
+- Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub3`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min, `hubPromemoria` ogni minuto). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
+- Regole: raggio GPS 50 m, tieni premuto 4 s, posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
+  Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.

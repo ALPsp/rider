@@ -147,6 +147,20 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <section class="view" id="v-gestione">
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
+    <div class="card titolare-only">
+      <div class="row sp"><h2>Orari settimanali</h2><span class="s12 mut">valgono ogni settimana</span></div>
+      <label>Persona<select id="oNome"></select></label>
+      <div id="oGiorni" style="display:flex;flex-direction:column;gap:6px"></div>
+      <span class="s12 mut">Scrivi gli orari come 17:00-22:00. Due turni nello stesso giorno: 10:30-14:30, 17:00-22:30. Vuoto = riposo.</span>
+      <button class="btn" id="oSalva">Salva orari</button>
+    </div>
+    <div class="card titolare-only">
+      <div class="row sp"><h2>Eccezioni</h2><span class="s12 mut">feste, chiusure, orari speciali</span></div>
+      <div id="eLista"></div>
+      <div class="row"><label style="flex:1">Data<input type="date" id="eData"></label><label style="flex:1">Tipo<select id="eTipo"><option value="chiuso">Locale chiuso</option><option value="sost">Orario diverso</option><option value="agg">Turno in più</option><option value="rip">Riposo</option></select></label></div>
+      <div class="row" id="eRiga"><label style="flex:1">Persona<select id="ePers"></select></label><label style="flex:1">Orario<input id="eOra" placeholder="18:00-20:00"></label></div>
+      <button class="btn" id="eSalva">Aggiungi eccezione</button>
+    </div>
     <div class="card" id="editor">
       <div class="row sp"><h2>Mansioni</h2><button class="btn" style="height:40px;font-size:14px" id="mNuova">+ Nuova</button></div>
       <form id="mForm" class="hide" style="display:flex;flex-direction:column;gap:10px">
@@ -202,7 +216,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   const toast = (t, err) => { const d = $('#toast'); d.textContent = t; d.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => d.className = '', 2800); };
   const show = id => ['boot', 'login', 'lock', 'app'].forEach(x => $('#' + x).classList.toggle('hide', x !== id));
 
-  let F = null, me = null, turni = {}, timbr = [], mansioni = {}, spunte = {}, tutteSpunte = {}, tutteTimbr = [], selDay = null, stop = [];
+  let F = null, me = null, turni = {}, orari = {}, ecc = {}, timbr = [], mansioni = {}, spunte = {}, tutteSpunte = {}, tutteTimbr = [], selDay = null, stop = [];
   const oggi = () => ymd(new Date());
   const fascia = () => (new Date().getHours() * 60 + new Date().getMinutes()) < 15 * 60 + 30 ? 'pranzo' : 'cena';
   const capo = () => me && (me.r === 'titolare' || me.r === 'responsabile');
@@ -279,7 +293,9 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (!F || !me) return;
     stop.forEach(f => f()); stop = [];
     const { fs, db } = F, q = (c, ...w) => fs.query(fs.collection(db, c), ...w), on = (qq, cb) => stop.push(fs.onSnapshot(qq, cb, e => console.log(e)));
-    on(q('staffTurni', fs.where('nome', '==', me.nome)), s => { turni = {}; s.forEach(d => { const x = d.data(); turni[x.data] = x; }); render(); });
+    if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); }); calcolaTurni(); renderOrariEd(); });
+    else on(fs.doc(db, 'staffOrari', me.nome), d => { orari = d.exists() ? { [me.nome]: d.data() } : {}; calcolaTurni(); });
+    on(fs.collection(db, 'staffEccezioni'), s => { ecc = {}; s.forEach(d => { ecc[d.id] = d.data(); }); calcolaTurni(); renderEcc(); });
     on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
     on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
@@ -289,12 +305,32 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     }
   }
 
+
+  /* ---------- TURNI: settimana tipo (valida sempre) + eccezioni ---------- */
+  const SETT = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
+  const pezzi = t => String(t || '').split(',').map(x => x.trim().replace(/^\+/, '').split('-')).filter(p => p.length === 2 && p[0]);
+  function turnoDi(nome, k) {
+    const e = ecc[k] || {}; if (e.chiuso) return null;
+    const d = new Date(k + 'T12:00'); let p = pezzi((orari[nome] || {})[SETT[d.getDay()]]);
+    let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+    if (nome in sp) { const v = String(sp[nome] || ''); p = v.charAt(0) === '+' ? p.concat(pezzi(v)) : pezzi(v); }
+    if (!p.length) return null;
+    p.sort((a, b) => a[0].localeCompare(b[0]));
+    return { inizio: p[0][0], fine: p[p.length - 1][1], note: p.length > 1 ? p.map(x => x[0] + '–' + x[1]).join(' · ') : '' };
+  }
+  function calcolaTurni() {
+    if (!me) return; turni = {};
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    for (let i = 0; i < 62; i++) { const k = ymd(d), t = turnoDi(me.nome, k); if (t) turni[k] = t; d.setDate(d.getDate() + 1); }
+    render();
+  }
+
   /* ---------- NAVIGAZIONE ---------- */
   function disegnaNav() {
     const voci = ['oggi', 'mansioni', 'turni', capo() ? 'gestione' : 'bacheca', 'profilo'];
     const nomi = { oggi: 'Oggi', mansioni: 'Mansioni', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' };
     $('#nav').innerHTML = voci.map(v => `<button data-go="${v}" class="${v === 'oggi' ? 'on' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6b625b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[v]}</svg>${nomi[v]}</button>`).join('');
-    $('#editor').classList.toggle('hide', me.r !== 'titolare');
+    $('#editor').classList.toggle('hide', me.r !== 'titolare'); $$('.titolare-only').forEach(x => x.classList.toggle('hide', me.r !== 'titolare'));
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) vai(b.dataset.go); });
   function vai(v) {
@@ -490,6 +526,51 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#pNot').textContent = on ? 'Attive' : 'Attiva'; $('#pNot').disabled = !!on;
   }
   $('#notBtn').onclick = $('#pNot').onclick = attivaNotifiche;
+
+
+  /* ---------- ORARI ED ECCEZIONI (titolari) ---------- */
+  const nomiStaff = () => JSON.parse(localStorage.getItem('hub_nomi') || '[]');
+  function renderOrariEd() {
+    if (me.r !== 'titolare') return;
+    const sel = $('#oNome'), cur = sel.value, nomi = Array.from(new Set(nomiStaff().concat(Object.keys(orari)))).sort();
+    sel.innerHTML = nomi.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    $('#ePers').innerHTML = nomi.map(n => `<option>${esc(n)}</option>`).join('');
+    mostraOrari();
+  }
+  function mostraOrari() {
+    const o = orari[$('#oNome').value] || {};
+    $('#oGiorni').innerHTML = ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'].map(g => `<div class="row"><span class="b8 s13" style="width:44px">${g}</span><input data-g="${g}" value="${esc(o[g] || '')}" placeholder="riposo" style="padding:10px"></div>`).join('');
+  }
+  $('#oNome').onchange = mostraOrari;
+  $('#oSalva').onclick = async () => {
+    const n = $('#oNome').value; if (!n) return;
+    const d = {}; let ok = true;
+    $$('#oGiorni input').forEach(x => { const v = x.value.replace(/\s/g, '').replace(/–/g, '-'); if (v && !/^(\d\d:\d\d-\d\d:\d\d)(,\d\d:\d\d-\d\d:\d\d)*$/.test(v)) ok = false; d[x.dataset.g] = v; });
+    if (!ok) return toast('Formato orario: 17:00-22:00 (due turni separati da virgola)', 1);
+    try { await F.fs.setDoc(F.fs.doc(F.db, 'staffOrari', n), d); toast('Orari di ' + n.split(' ')[0] + ' salvati'); } catch (e) { toast('Non salvati', 1); }
+  };
+  function renderEcc() {
+    if (me.r !== 'titolare') return;
+    const ks = Object.keys(ecc).filter(k => k >= oggi()).sort();
+    $('#eLista').innerHTML = ks.length ? ks.map(k => { const e = ecc[k], d = new Date(k + 'T12:00'); let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+      const txt = e.chiuso ? 'Locale chiuso' : Object.keys(sp).map(n => n.split(' ')[0] + ': ' + (sp[n] ? (sp[n].charAt(0) === '+' ? 'in più ' + sp[n].slice(1) : sp[n]) : 'riposo')).join(' · ');
+      return `<div class="li"><span><b>${GGL[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}</b><br><span class="s12 mut">${esc(txt)}</span></span><button class="btn g" style="height:36px;font-size:13px" data-edel="${k}">Togli</button></div>`; }).join('') : '<span class="s13 mut">Nessuna eccezione in programma.</span>';
+  }
+  $('#eTipo').onchange = () => $('#eRiga').classList.toggle('hide', $('#eTipo').value === 'chiuso');
+  $('#eRiga').classList.add('hide');
+  $('#eSalva').onclick = async () => {
+    const k = $('#eData').value, tipo = $('#eTipo').value; if (!k) return toast('Scegli la data', 1);
+    const e = Object.assign({}, ecc[k] || {}); let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+    if (tipo === 'chiuso') e.chiuso = 'si';
+    else {
+      const n = $('#ePers').value, v = $('#eOra').value.replace(/\s/g, '').replace(/–/g, '-');
+      if (tipo !== 'rip' && !/^\d\d:\d\d-\d\d:\d\d(,\d\d:\d\d-\d\d:\d\d)*$/.test(v)) return toast('Orario come 18:00-20:00', 1);
+      sp[n] = tipo === 'rip' ? '' : (tipo === 'agg' ? '+' : '') + v; e.chiuso = e.chiuso || '';
+    }
+    e.speciali = JSON.stringify(sp);
+    try { await F.fs.setDoc(F.fs.doc(F.db, 'staffEccezioni', k), { chiuso: e.chiuso || '', speciali: e.speciali }); toast('Eccezione salvata'); $('#eOra').value = ''; } catch (x) { toast('Non salvata', 1); }
+  };
+  $('#eLista').onclick = async ev => { const b = ev.target.closest('[data-edel]'); if (!b || !confirm('Togliere questa eccezione?')) return; await F.fs.deleteDoc(F.fs.doc(F.db, 'staffEccezioni', b.dataset.edel)); toast('Tolta'); };
 
   /* ---------- PROFILO ---------- */
   function profilo() {

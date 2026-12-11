@@ -92,7 +92,14 @@ service cloud.firestore {
     function capo() { return staff() && (sa().r == 'titolare' || sa().r == 'responsabile'); }
 
     match /staffAccessi/{u} { allow read: if request.auth != null && request.auth.uid == u; }
-    match /staffTurni/{id} { allow read: if staff() && (capo() || resource.data.nome == chi()); }
+    match /staffOrari/{nome} {
+      allow read: if staff() && (capo() || nome == chi());
+      allow write: if titolare();
+    }
+    match /staffEccezioni/{giorno} {
+      allow read: if staff();
+      allow write: if titolare();
+    }
     match /timbrature/{id} {
       allow read: if staff() && (capo() || resource.data.nome == chi());
       allow create: if staff() && request.resource.data.nome == chi()

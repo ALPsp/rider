@@ -376,8 +376,9 @@ function fbEnc_(v) {
 }
 
 /* ================= ALP HUB · app unica dello staff =================
-   Le pagine (…/rider/hub/) scrivono su Firebase: timbrature, spunte delle mansioni, foto.
-   Qui: accesso con nome + PIN (scheda Staff), turni da "Orari settimanali" → "Turni staff", copia nel Foglio, foto su Drive. */
+   Tutto il personale sta nel Foglio "ALP HUB – Dipendenti" (separato dall'app rider): Staff (PIN), Orari settimanali,
+   Eccezioni, Timbrature, Spunte. Gli orari valgono SEMPRE, finché non si cambiano dall'app (Gestione) o la persona è disattivata.
+   Firebase: staffOrari/<nome> (settimana tipo), staffEccezioni/<data> (feste, chiusure, orari speciali): li legge l'app. */
 const HUB_STAFF = [['Andrea Colnago', 'titolare'], ['Meris Bertuletti', 'titolare'], ['Marco Anselmi', 'responsabile'],
   ['Michela Anselmi', 'responsabile'], ['Mattia Ghilardi', 'responsabile'], ['Antonello La Torre', 'responsabile'],
   ['Camilla Bonfanti', 'cassiere'], ['Sofia Brena', 'cassiere'], ['Lorenzo Finazzi', 'cassiere'],
@@ -385,75 +386,199 @@ const HUB_STAFF = [['Andrea Colnago', 'titolare'], ['Meris Bertuletti', 'titolar
   ['Daniel Terzi', 'rider'], ['Claudio Verri', 'rider']];
 const HUB_SCHEDE = {
   'Staff': ['Nome', 'Ruolo', 'PIN', 'Attivo'],
-  'Turni staff': ['Nome', 'Data', 'Inizio', 'Fine', 'Note'],
+  'Orari settimanali': ['Nome', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'],
+  'Eccezioni': ['Data', 'Chiuso', 'Orari speciali'],
   'Timbrature': ['ID', 'Nome', 'Tipo', 'Quando', 'Lat', 'Lng', 'Distanza (m)', 'Precisione (m)', 'Offline'],
   'Spunte': ['ID', 'Data', 'Nome', 'Mansione', 'Quando', 'Foto']
 };
+const HUB_GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
+const HUB_LINK = 'https://alpsp.github.io/rider/hub/';
+/** Orari iniziali (PDF ORARI INVERNALI casse e rider + turni previsti dei responsabili): caricati una volta, poi si cambiano dall'app. */
+const HUB_ORARI = [
+  ['Camilla Bonfanti', 'MAR', '17:00', '22:00'], ['Camilla Bonfanti', 'VEN', '17:00', '22:30'], ['Camilla Bonfanti', 'SAB', '17:00', '22:30'], ['Camilla Bonfanti', 'DOM', '17:30', '20:30'],
+  ['Lorenzo Finazzi', 'GIO', '17:00', '22:00'], ['Lorenzo Finazzi', 'VEN', '18:00', '20:00'], ['Lorenzo Finazzi', 'SAB', '11:30', '14:30'], ['Lorenzo Finazzi', 'DOM', '17:00', '22:00'],
+  ['Sofia Brena', 'LUN', '17:00', '22:00'], ['Sofia Brena', 'MER', '17:00', '22:00'], ['Sofia Brena', 'SAB', '17:30', '21:00'],
+  ['Claudio Verri', 'LUN', '17:00', '22:00'], ['Claudio Verri', 'SAB', '18:15', '22:15'], ['Claudio Verri', 'DOM', '18:00', '20:30'],
+  ['Alex Camozzi', 'LUN', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '17:30', '22:00'], ['Alex Camozzi', 'MER', '11:30', '14:30'],
+  ['Alex Camozzi', 'GIO', '11:30', '14:30'], ['Alex Camozzi', 'VEN', '11:30', '14:30'], ['Alex Camozzi', 'DOM', '17:30', '21:30'],
+  ['Simone Ferrari', 'MER', '17:30', '22:00'], ['Simone Ferrari', 'SAB', '18:00', '22:00'], ['Simone Ferrari', 'DOM', '18:30', '22:00'],
+  ['Niccolò Duca', 'GIO', '18:00', '21:00'], ['Niccolò Duca', 'VEN', '18:30', '21:30'], ['Niccolò Duca', 'SAB', '18:00', '22:30'], ['Niccolò Duca', 'DOM', '18:00', '22:00'],
+  ['Filippo Bosisio', 'GIO', '17:30', '22:00'], ['Filippo Bosisio', 'VEN', '17:30', '22:00'], ['Filippo Bosisio', 'SAB', '18:30', '21:30'], ['Filippo Bosisio', 'DOM', '18:30', '21:30'],
+  ['Daniel Terzi', 'SAB', '18:30', '22:00'], ['Daniel Terzi', 'DOM', '18:00', '21:30'],
+  // responsabili (dal file timbrature di novembre, turno previsto)
+  ['Marco Anselmi', 'LUN', '10:30', '14:30'], ['Marco Anselmi', 'LUN', '16:30', '22:30'], ['Marco Anselmi', 'GIO', '10:30', '14:30'], ['Marco Anselmi', 'GIO', '16:30', '22:30'],
+  ['Marco Anselmi', 'VEN', '10:30', '14:30'], ['Marco Anselmi', 'VEN', '16:30', '22:30'], ['Marco Anselmi', 'SAB', '11:00', '14:30'], ['Marco Anselmi', 'SAB', '16:30', '22:30'], ['Marco Anselmi', 'DOM', '16:30', '22:30'],
+  ['Mattia Ghilardi', 'MAR', '10:30', '14:30'], ['Mattia Ghilardi', 'MAR', '16:30', '22:30'], ['Mattia Ghilardi', 'MER', '10:30', '14:00'], ['Mattia Ghilardi', 'MER', '17:00', '22:30'],
+  ['Mattia Ghilardi', 'GIO', '10:30', '14:00'], ['Mattia Ghilardi', 'GIO', '17:00', '22:30'], ['Mattia Ghilardi', 'VEN', '10:30', '14:00'], ['Mattia Ghilardi', 'VEN', '17:00', '22:30'],
+  ['Mattia Ghilardi', 'SAB', '11:00', '14:00'], ['Mattia Ghilardi', 'SAB', '17:00', '22:30'],
+  ['Antonello La Torre', 'LUN', '10:30', '14:30'], ['Antonello La Torre', 'LUN', '17:00', '22:30'], ['Antonello La Torre', 'MAR', '10:30', '14:30'], ['Antonello La Torre', 'MAR', '17:00', '22:30'],
+  ['Antonello La Torre', 'MER', '10:30', '14:30'], ['Antonello La Torre', 'MER', '17:00', '22:30'], ['Antonello La Torre', 'VEN', '10:30', '14:30'], ['Antonello La Torre', 'VEN', '17:00', '22:30'],
+  ['Antonello La Torre', 'SAB', '11:00', '14:30'], ['Antonello La Torre', 'SAB', '16:30', '22:30'], ['Antonello La Torre', 'DOM', '16:30', '22:30'],
+  ['Michela Anselmi', 'LUN', '10:30', '14:30'], ['Michela Anselmi', 'MAR', '10:30', '14:30'], ['Michela Anselmi', 'MER', '10:30', '14:30'], ['Michela Anselmi', 'GIO', '10:30', '14:30'], ['Michela Anselmi', 'VEN', '10:30', '14:30']];
 
-/** Da eseguire UNA volta dall'editor: crea le schede, i PIN dello staff e il trigger ogni 15 minuti. */
-function installaHub() {
-  const ss = ss_();
+/* ---------- Foglio "ALP HUB – Dipendenti" ---------- */
+let HUB_SS_ = null;
+function hubSS_() {
+  if (HUB_SS_) return HUB_SS_;
+  const id = PropertiesService.getScriptProperties().getProperty('HUB_FOGLIO');
+  return HUB_SS_ = id ? SpreadsheetApp.openById(id) : null;
+}
+function hubRighe_(n) {
+  const v = hubSS_().getSheetByName(n).getDataRange().getValues(), h = v.shift() || [];
+  return v.map(function (r, i) { const o = { _riga: i + 2 }; h.forEach(function (k, j) { o[k] = r[j]; }); return o; });
+}
+function hubStaff_() {
+  const c = CacheService.getScriptCache(), x = c.get('hub_staff');
+  if (x) return JSON.parse(x);
+  const r = hubRighe_('Staff'); c.put('hub_staff', JSON.stringify(r), 120); return r;
+}
+/** Scrive/aggiorna una riga per ID (Timbrature, Spunte). */
+function hubSalva_(scheda, id, valori) {
+  const sh = hubSS_().getSheetByName(scheda), h = HUB_SCHEDE[scheda];
+  const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  const k = ids.indexOf(String(id)), riga = h.map(function (c) { return c === 'ID' ? id : (valori[c] === undefined ? '' : valori[c]); });
+  if (k >= 0) {
+    const rg = sh.getRange(k + 2, 1, 1, h.length), vecchia = rg.getValues()[0];
+    rg.setValues([riga.map(function (v, j) { return valori[h[j]] === undefined && h[j] !== 'ID' ? vecchia[j] : v; })]);
+  } else sh.appendRow(riga);
+}
+
+/** Da eseguire UNA volta dall'editor: crea il Foglio "ALP HUB – Dipendenti", sposta lì Staff/Timbrature/Spunte
+    dal Foglio dell'app rider, carica gli orari settimanali e le eccezioni, crea i trigger. */
+function installaHub3() {
+  const pr = PropertiesService.getScriptProperties();
+  let ss = hubSS_();
+  if (!ss) {
+    ss = SpreadsheetApp.create('ALP HUB – Dipendenti'); pr.setProperty('HUB_FOGLIO', ss.getId()); HUB_SS_ = ss;
+    try { DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFileById(FOGLIO_ID).getParents().next()); } catch (e) {}
+  }
   Object.keys(HUB_SCHEDE).forEach(function (n) {
-    if (!ss.getSheetByName(n)) {
-      const sh = ss.insertSheet(n); sh.appendRow(HUB_SCHEDE[n]);
+    let sh = ss.getSheetByName(n);
+    if (!sh) {
+      sh = ss.insertSheet(n); sh.appendRow(HUB_SCHEDE[n]);
       sh.getRange(1, 1, 1, HUB_SCHEDE[n].length).setFontWeight('bold').setBackground('#eef0b3'); sh.setFrozenRows(1);
     }
+    // sposta i dati dal Foglio dell'app rider (poi toglie la scheda vecchia)
+    const vecchia = ss_().getSheetByName(n);
+    if (vecchia && ['Staff', 'Timbrature', 'Spunte'].indexOf(n) >= 0 && sh.getLastRow() === 1) {
+      const v = vecchia.getDataRange().getValues().slice(1);
+      if (v.length) sh.getRange(2, 1, v.length, v[0].length).setValues(v);
+      if (sh.getLastRow() - 1 === v.length) ss_().deleteSheet(vecchia);
+    }
   });
+  ['Foglio1', 'Sheet1'].forEach(function (n) { const s = ss.getSheetByName(n); if (s) ss.deleteSheet(s); });
+  ['Turni staff', 'Orari settimanali'].forEach(function (n) { const s = ss_().getSheetByName(n); if (s) ss_().deleteSheet(s); });
   const st = ss.getSheetByName('Staff');
   if (st.getLastRow() === 1) {
     const usati = {};
     HUB_STAFF.forEach(function (s) { let p; do { p = pin_(); } while (usati[p]); usati[p] = 1; st.appendRow([s[0], s[1], p, 'SI']); });
   }
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hubOrario') ScriptApp.deleteTrigger(t); });
+  // orari settimanali iniziali → Firebase (fonte) e scheda (copia)
+  if (!pr.getProperty('hub_orari_ok')) {
+    const per = {};
+    HUB_ORARI.forEach(function (o) { const p = per[o[0]] = per[o[0]] || {}; (p[o[1]] = p[o[1]] || []).push(o[2] + '-' + o[3]); });
+    Object.keys(per).forEach(function (n) {
+      const set = {}; HUB_GG.forEach(function (g) { set[g] = (per[n][g] || []).sort().join(','); });
+      fbScrivi_('staffOrari/' + n, set);
+    });
+    // eccezioni delle feste (moduli #CREW): chiuso il 25/12, seconda cassa 18-20
+    fbScrivi_('staffEccezioni/2026-12-25', { chiuso: 'si', speciali: '' });
+    [['2026-12-24', 'Sofia Brena'], ['2026-12-31', 'Sofia Brena'], ['2027-01-05', 'Michela Anselmi'], ['2027-01-06', 'Camilla Bonfanti']]
+      .forEach(function (e) { fbScrivi_('staffEccezioni/' + e[0], { chiuso: '', speciali: JSON.stringify({ [e[1]]: '+18:00-20:00' }) }); });
+    pr.setProperty('hub_orari_ok', '1');
+  }
+  hubPulisciVecchi_();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['hubOrario', 'hubPromemoria', 'hubFluida', 'hubSettimana'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
   ScriptApp.newTrigger('hubOrario').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('hubPromemoria').timeBased().everyMinutes(1).create();
   hubOrario();
-  console.log('ALP HUB attivo ✓');
+  console.log('ALP HUB – Dipendenti pronto ✓ ' + ss.getUrl());
+}
+/** Toglie da Firebase i vecchi turni a 21 giorni (staffTurni), non più usati. */
+function hubPulisciVecchi_() {
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/staffTurni';
+  for (let giro = 0; giro < 5; giro++) {
+    const r = UrlFetchApp.fetch(base + '?pageSize=300', { headers: h, muteHttpExceptions: true });
+    const d = r.getResponseCode() < 300 ? (JSON.parse(r.getContentText()).documents || []) : [];
+    if (!d.length) return;
+    d.forEach(function (x) { UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + x.name, { method: 'delete', headers: h, muteHttpExceptions: true }); });
+  }
 }
 
 /** Elenco dei nomi per la schermata di accesso (niente PIN). */
 function hubNomi() {
-  return piccola_('Staff').filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; }).map(function (r) { return r.Nome; });
+  return hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; }).map(function (r) { return r.Nome; });
 }
 /** Nome + PIN → abilita questo telefono (fbDopo_ scrive staffAccessi/<id del telefono>). */
 function hubAccedi(nome, pin) {
   const n = String(nome || '').trim().toLowerCase();
-  const r = righe_('Staff').filter(function (x) {
+  const r = hubRighe_('Staff').filter(function (x) {
     return String(x.Nome).trim().toLowerCase() === n && String(x.PIN) === String(pin) && String(x.Attivo).toUpperCase() !== 'NO';
   })[0];
   if (!r) { Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
   return { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
 }
 
-/** Ogni 15 minuti: pubblica i turni dei prossimi 21 giorni, copia timbrature e spunte nel Foglio, archivia le foto. */
+/* ---------- lettura orari ed eccezioni da Firebase ---------- */
+function hubLista_(coll) {
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, out = {};
+  let pagina = '';
+  do {
+    const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/' + coll + '?pageSize=300' + (pagina ? '&pageToken=' + pagina : ''), { headers: h, muteHttpExceptions: true });
+    if (r.getResponseCode() >= 300) break;
+    const j = JSON.parse(r.getContentText());
+    (j.documents || []).forEach(function (d) { const o = {}; Object.keys(d.fields || {}).forEach(function (k) { o[k] = fbVal_(d.fields[k]); }); out[decodeURIComponent(d.name.split('/').pop())] = o; });
+    pagina = j.nextPageToken || '';
+  } while (pagina);
+  return out;
+}
+/** Turni di un giorno: { nome: [['17:00','22:00'], …] } da settimana tipo + eccezioni. Solo personale attivo. */
+function hubTurniGiorno_(giorno, orari, ecc) {
+  const d = Utilities.parseDate(giorno + ' 12:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm');
+  const gg = HUB_GG[Number(Utilities.formatDate(d, 'Europe/Rome', 'u')) % 7], e = ecc[giorno] || {}, out = {};
+  if (e.chiuso) return out;
+  const attivi = {}; hubStaff_().forEach(function (r) { if (String(r.Attivo).toUpperCase() !== 'NO') attivi[r.Nome] = 1; });
+  const pezzi = function (t) { return String(t || '').split(',').map(function (x) { return x.trim().replace(/^\+/, '').split('-'); }).filter(function (p) { return p.length === 2 && p[0]; }); };
+  Object.keys(orari).forEach(function (n) { if (attivi[n] && orari[n][gg]) out[n] = pezzi(orari[n][gg]); });
+  let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+  Object.keys(sp).forEach(function (n) {
+    const v = String(sp[n] || '');
+    if (v.charAt(0) === '+') out[n] = (out[n] || []).concat(pezzi(v)); else if (v) out[n] = pezzi(v); else delete out[n];
+  });
+  return out;
+}
+
+/** Ogni 15 minuti: copia nel Foglio timbrature, spunte, orari ed eccezioni; archivia le foto delle mansioni. */
 function hubOrario() {
+  if (!hubSS_()) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
   try {
     const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_t') || 0) - 120000, ora = Date.now();
-    hubPubblicaTurni_();
     fbCambiati_('timbrature', dal).forEach(function (t) {
-      salvaRiga_('Timbrature', t.id, { Nome: t.nome, Tipo: t.tipo, Quando: dt_(t.ms), Lat: t.lat, Lng: t.lng,
-        'Distanza (m)': t.dist, 'Precisione (m)': t.acc, Offline: t.off ? 'SI' : '' });
+      hubSalva_('Timbrature', t.id, { Nome: t.nome, Tipo: t.tipo, Quando: dt_(t.ms), Lat: t.lat, Lng: t.lng, 'Distanza (m)': t.dist, 'Precisione (m)': t.acc, Offline: t.off ? 'SI' : '' });
     });
-    fbCambiati_('spunte', dal).forEach(function (s) {
-      salvaRiga_('Spunte', s.id, { Data: s.data, Nome: s.nome, Mansione: s.titolo || s.mid, Quando: dt_(s.ms) });
-    });
+    fbCambiati_('spunte', dal).forEach(function (s) { hubSalva_('Spunte', s.id, { Data: s.data, Nome: s.nome, Mansione: s.titolo || s.mid, Quando: dt_(s.ms) }); });
     hubArchiviaFoto_();
+    hubCopiaOrari_();
     pr.setProperty('hub_t', String(ora));
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
 }
-function hubPubblicaTurni_() {
-  const oggi = data_(), fine = data_(new Date(Date.now() + 21 * 864e5)), c = CacheService.getScriptCache();
-  righe_('Turni staff').forEach(function (r) {
-    if (!r.Nome || !r.Data) return;
-    const d = r.Data instanceof Date ? data_(r.Data) : String(r.Data).slice(0, 10);
-    if (d < oggi || d > fine) return;
-    const v = { nome: String(r.Nome), data: d, inizio: r.Inizio instanceof Date ? ora_(r.Inizio) : String(r.Inizio || ''),
-      fine: r.Fine instanceof Date ? ora_(r.Fine) : String(r.Fine || ''), note: String(r.Note || '') };
-    const id = v.nome + '__' + d, k = 'ht_' + Utilities.base64EncodeWebSafe(id).slice(0, 200), s = JSON.stringify(v);
-    if (c.get(k) === s) return; // già pubblicato uguale
-    fbScrivi_('staffTurni/' + id, v); c.put(k, s, 21600);
+function hubCopiaOrari_() {
+  const orari = hubLista_('staffOrari'), ecc = hubLista_('staffEccezioni'), c = CacheService.getScriptCache();
+  const o = Object.keys(orari).sort().map(function (n) { return [n].concat(['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'].map(function (g) { return orari[n][g] || ''; })); });
+  const e = Object.keys(ecc).sort().map(function (d) { return [d, ecc[d].chiuso ? 'SI' : '', ecc[d].speciali || '']; });
+  const firma = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify([o, e])));
+  if (c.get('hub_orari_firma') === firma) return;
+  [['Orari settimanali', o], ['Eccezioni', e]].forEach(function (x) {
+    const sh = hubSS_().getSheetByName(x[0]);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent();
+    if (x[1].length) sh.getRange(2, 1, x[1].length, x[1][0].length).setNumberFormat('@').setValues(x[1]);
   });
+  c.put('hub_orari_firma', firma, 21600);
 }
 function hubArchiviaFoto_() {
   const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/';
@@ -472,65 +597,40 @@ function hubArchiviaFoto_() {
       if (m) {
         const mese = String(f.data || '').slice(0, 7), it = rad.getFoldersByName(mese), cart = it.hasNext() ? it.next() : rad.createFolder(mese);
         const link = cart.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], [f.data, f.nome, f.titolo].join(' ') + '.jpg')).getUrl();
-        salvaRiga_('Spunte', f.spunta, { Foto: link });
+        hubSalva_('Spunte', f.spunta, { Foto: link });
       }
       UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + d.name, { method: 'delete', headers: h, muteHttpExceptions: true });
     } catch (e) { console.log('Foto hub ' + d.name + ': ' + e); }
   });
 }
 
-/* ---------- ALP HUB · promemoria (notifiche push) e turni dagli orari settimanali ---------- */
-const HUB_LINK = 'https://alpsp.github.io/rider/hub/';
-
-/** Da eseguire UNA volta dall'editor dopo installaHub: trigger promemoria (ogni minuto) e turni (ogni mattina alle 6). */
-function installaHub2() {
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (['hubPromemoria', 'hubFluida', 'hubSettimana'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger('hubPromemoria').timeBased().everyMinutes(1).create();
-  ScriptApp.newTrigger('hubSettimana').timeBased().everyDays(1).atHour(6).nearMinute(5).inTimezone('Europe/Rome').create();
-  hubSettimana();
-  console.log('Promemoria e turni attivi ✓');
-}
-
-const hhmm_ = function (hhmm) { const p = String(hhmm || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); };
-/** Ogni minuto: "Ricordati di timbrare" 3 min prima di ogni turno, "Non hai timbrato l'uscita?" 20 min dopo la fine. */
+/* ---------- promemoria (notifiche push) ---------- */
+const hhmm_ = function (t) { const p = String(t || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); };
+/** Ogni minuto: "Ricordati di timbrare" 3 min prima di ogni turno, "Non hai timbrato?" 20 min dopo la fine se manca l'uscita. */
 function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
-  if (m < 9 * 60 + 30) return;
-  const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp_t_' + oggi;
+  if (m < 9 * 60 + 30 || !hubSS_()) return;
+  const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
-  if (!turni) {
-    turni = [];
-    righe_('Turni staff').forEach(function (r) {
-      const d = r.Data instanceof Date ? data_(r.Data) : String(r.Data).slice(0, 10);
-      if (d !== oggi || !r.Nome) return;
-      const pezzi = String(r.Note || '').match(/\d\d:\d\d–\d\d:\d\d/g);
-      (pezzi || [String(r.Inizio instanceof Date ? ora_(r.Inizio) : r.Inizio) + '–' + String(r.Fine instanceof Date ? ora_(r.Fine) : r.Fine)])
-        .forEach(function (p) { const x = p.split('–'); turni.push({ n: String(r.Nome), i: x[0], f: x[1] }); });
-    });
-    c.put(kt, JSON.stringify(turni), 600);
-  }
+  if (!turni) { turni = hubTurniGiorno_(oggi, hubLista_('staffOrari'), hubLista_('staffEccezioni')); c.put(kt, JSON.stringify(turni), 600); }
   let timbr = null;
-  turni.forEach(function (t) {
-    const ini = hhmm_(t.i), fin = hhmm_(t.f), k = 'hp_' + t.n + '_' + t.i;
-    if (m >= ini - 3 && m < ini && !c.get(k + 'a')) {
-      c.put(k + 'a', '1', 21600);
-      hubPush_(t.n, 'Ricordati di timbrare', 'Il tuo turno inizia alle ' + t.i + '. Tieni premuto il pulsante per 4 secondi.');
-    }
-    if (m >= fin + 20 && m < fin + 30 && !c.get(k + 'u')) {
-      c.put(k + 'u', '1', 21600);
-      if (!timbr) timbr = hubTimbratureOggi_(oggi);
-      const mie = timbr.filter(function (x) { return x.nome === t.n && x.ms >= hubMs_(oggi, ini - 120); });
-      const ult = mie[mie.length - 1];
-      if (!ult || ult.tipo !== 'uscita') hubPush_(t.n, 'Non hai timbrato?', 'Il turno è finito alle ' + t.f + ': ricordati di timbrare l\'uscita.');
-    }
+  Object.keys(turni).forEach(function (n) {
+    turni[n].forEach(function (p) {
+      const ini = hhmm_(p[0]), fin = hhmm_(p[1]), k = 'hp_' + n + '_' + p[0];
+      if (m >= ini - 3 && m < ini && !c.get(k + 'a')) {
+        c.put(k + 'a', '1', 21600);
+        hubPush_(n, 'Ricordati di timbrare', 'Il tuo turno inizia alle ' + p[0] + '. Tieni premuto il pulsante per 4 secondi.');
+      }
+      if (m >= fin + 20 && m < fin + 30 && !c.get(k + 'u')) {
+        c.put(k + 'u', '1', 21600);
+        if (!timbr) timbr = hubTimbratureOggi_(oggi);
+        const mie = timbr.filter(function (x) { return x.nome === n && x.ms >= hubMs_(oggi, ini - 120); }), ult = mie[mie.length - 1];
+        if (!ult || ult.tipo !== 'uscita') hubPush_(n, 'Non hai timbrato?', 'Il turno è finito alle ' + p[1] + ': ricordati di timbrare l\'uscita.');
+      }
+    });
   });
 }
-function hubMs_(giorno, minuti) {
-  const d = Utilities.parseDate(giorno + ' 00:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm');
-  return d.getTime() + minuti * 60000;
-}
+function hubMs_(giorno, minuti) { return Utilities.parseDate(giorno + ' 00:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm').getTime() + minuti * 60000; }
 function hubTimbratureOggi_(oggi) {
   const url = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents:runQuery';
   const q = { structuredQuery: { from: [{ collectionId: 'timbrature' }], where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'EQUAL', value: { stringValue: oggi } } } } };
@@ -557,83 +657,3 @@ function hubPush_(nome, titolo, testo) {
 }
 /** Prova dall'editor: manda una notifica ad Andrea. */
 function provaNotifica() { console.log('Inviata: ' + hubPush_('Andrea Colnago', 'ALP HUB', 'Le notifiche funzionano ✓')); }
-
-/** Orari settimanali fissi (PDF "ORARI INVERNALI" casse e rider + turni previsti dei responsabili). Si cambiano nella scheda "Orari settimanali". */
-const HUB_ORARI = [
-  ['Camilla Bonfanti', 'MAR', '17:00', '22:00'], ['Camilla Bonfanti', 'VEN', '17:00', '22:30'], ['Camilla Bonfanti', 'SAB', '17:00', '22:30'], ['Camilla Bonfanti', 'DOM', '17:30', '20:30'],
-  ['Lorenzo Finazzi', 'GIO', '17:00', '22:00'], ['Lorenzo Finazzi', 'VEN', '18:00', '20:00'], ['Lorenzo Finazzi', 'SAB', '11:30', '14:30'], ['Lorenzo Finazzi', 'DOM', '17:00', '22:00'],
-  ['Sofia Brena', 'LUN', '17:00', '22:00'], ['Sofia Brena', 'MER', '17:00', '22:00'], ['Sofia Brena', 'SAB', '17:30', '21:00'],
-  ['Claudio Verri', 'LUN', '17:00', '22:00'], ['Claudio Verri', 'SAB', '18:15', '22:15'], ['Claudio Verri', 'DOM', '18:00', '20:30'],
-  ['Alex Camozzi', 'LUN', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '17:30', '22:00'], ['Alex Camozzi', 'MER', '11:30', '14:30'],
-  ['Alex Camozzi', 'GIO', '11:30', '14:30'], ['Alex Camozzi', 'VEN', '11:30', '14:30'], ['Alex Camozzi', 'DOM', '17:30', '21:30'],
-  ['Simone Ferrari', 'MER', '17:30', '22:00'], ['Simone Ferrari', 'SAB', '18:00', '22:00'], ['Simone Ferrari', 'DOM', '18:30', '22:00'],
-  ['Niccolò Duca', 'GIO', '18:00', '21:00'], ['Niccolò Duca', 'VEN', '18:30', '21:30'], ['Niccolò Duca', 'SAB', '18:00', '22:30'], ['Niccolò Duca', 'DOM', '18:00', '22:00'],
-  ['Filippo Bosisio', 'GIO', '17:30', '22:00'], ['Filippo Bosisio', 'VEN', '17:30', '22:00'], ['Filippo Bosisio', 'SAB', '18:30', '21:30'], ['Filippo Bosisio', 'DOM', '18:30', '21:30'],
-  ['Daniel Terzi', 'SAB', '18:30', '22:00'], ['Daniel Terzi', 'DOM', '18:00', '21:30'],
-  // responsabili (dal file timbrature di novembre, turno previsto)
-  ['Marco Anselmi', 'LUN', '10:30', '14:30'], ['Marco Anselmi', 'LUN', '16:30', '22:30'], ['Marco Anselmi', 'GIO', '10:30', '14:30'], ['Marco Anselmi', 'GIO', '16:30', '22:30'],
-  ['Marco Anselmi', 'VEN', '10:30', '14:30'], ['Marco Anselmi', 'VEN', '16:30', '22:30'], ['Marco Anselmi', 'SAB', '11:00', '14:30'], ['Marco Anselmi', 'SAB', '16:30', '22:30'], ['Marco Anselmi', 'DOM', '16:30', '22:30'],
-  ['Mattia Ghilardi', 'MAR', '10:30', '14:30'], ['Mattia Ghilardi', 'MAR', '16:30', '22:30'], ['Mattia Ghilardi', 'MER', '10:30', '14:00'], ['Mattia Ghilardi', 'MER', '17:00', '22:30'],
-  ['Mattia Ghilardi', 'GIO', '10:30', '14:00'], ['Mattia Ghilardi', 'GIO', '17:00', '22:30'], ['Mattia Ghilardi', 'VEN', '10:30', '14:00'], ['Mattia Ghilardi', 'VEN', '17:00', '22:30'],
-  ['Mattia Ghilardi', 'SAB', '11:00', '14:00'], ['Mattia Ghilardi', 'SAB', '17:00', '22:30'],
-  ['Antonello La Torre', 'LUN', '10:30', '14:30'], ['Antonello La Torre', 'LUN', '17:00', '22:30'], ['Antonello La Torre', 'MAR', '10:30', '14:30'], ['Antonello La Torre', 'MAR', '17:00', '22:30'],
-  ['Antonello La Torre', 'MER', '10:30', '14:30'], ['Antonello La Torre', 'MER', '17:00', '22:30'], ['Antonello La Torre', 'VEN', '10:30', '14:30'], ['Antonello La Torre', 'VEN', '17:00', '22:30'],
-  ['Antonello La Torre', 'SAB', '11:00', '14:30'], ['Antonello La Torre', 'SAB', '16:30', '22:30'], ['Antonello La Torre', 'DOM', '16:30', '22:30'],
-  ['Michela Anselmi', 'LUN', '10:30', '14:30'], ['Michela Anselmi', 'MAR', '10:30', '14:30'], ['Michela Anselmi', 'MER', '10:30', '14:30'], ['Michela Anselmi', 'GIO', '10:30', '14:30'], ['Michela Anselmi', 'VEN', '10:30', '14:30']];
-const HUB_GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
-
-/** Ogni mattina: crea i turni dei prossimi 21 giorni dalla scheda "Orari settimanali" (niente Fluida).
-    Giorni di chiusura: proprietà dello script HUB_CHIUSO (es. 2026-12-25,2027-01-06). */
-function hubSettimana() {
-  const ss = ss_();
-  let os = ss.getSheetByName('Orari settimanali');
-  if (!os) {
-    os = ss.insertSheet('Orari settimanali'); os.appendRow(['Nome', 'Giorno', 'Inizio', 'Fine']);
-    os.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#eef0b3'); os.setFrozenRows(1);
-    os.getRange(2, 1, HUB_ORARI.length, 4).setNumberFormat('@').setValues(HUB_ORARI);
-  }
-  const t = (x) => x instanceof Date ? ora_(x) : String(x || '').trim();
-  const orari = os.getDataRange().getValues().slice(1).filter(function (r) { return r[0] && r[1]; })
-    .map(function (r) { return { n: String(r[0]).trim(), g: String(r[1]).trim().toUpperCase().slice(0, 3), i: t(r[2]), f: t(r[3]) }; });
-  const chiuso = String(PropertiesService.getScriptProperties().getProperty('HUB_CHIUSO') || '2026-12-25').split(',').map(function (s) { return s.trim(); });
-  const oggi = data_(), nuove = [];
-  for (let k = 0; k <= 21; k++) {
-    const d = new Date(Date.now() + k * 864e5), giorno = data_(d), gg = HUB_GG[Number(Utilities.formatDate(d, 'Europe/Rome', 'u')) % 7];
-    if (chiuso.indexOf(giorno) >= 0) continue;
-    const per = {};
-    orari.filter(function (o) { return o.g === gg; }).forEach(function (o) { (per[o.n] = per[o.n] || []).push([o.i, o.f]); });
-    Object.keys(per).forEach(function (n) {
-      const p = per[n].sort();
-      nuove.push([n, giorno, "'" + p[0][0], "'" + p[p.length - 1][1], p.length > 1 ? p.map(function (x) { return x[0] + '–' + x[1]; }).join(' · ') : '']);
-    });
-  }
-  const sh = sh_('Turni staff'), v = sh.getDataRange().getValues(), h = v.shift();
-  const tenere = v.filter(function (r) { const d = r[1] instanceof Date ? data_(r[1]) : String(r[1]).slice(0, 10); return d && d < oggi; });
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, h.length).clearContent();
-  const tutte = tenere.concat(nuove).map(function (r) { return r.slice(0, 5); });
-  if (tutte.length) sh.getRange(2, 1, tutte.length, 5).setValues(tutte);
-  delete LETTE_['Turni staff'];
-  CacheService.getScriptCache().remove('hp_t_' + oggi);
-  hubPulisciTurni_(nuove);
-  hubPubblicaTurni_();
-  console.log('Turni dagli orari settimanali: ' + nuove.length);
-}
-/** Toglie dall'app i turni non più previsti (tolti dagli orari o passati da oltre 7 giorni). */
-function hubPulisciTurni_(nuove) {
-  const ok = {}; nuove.forEach(function (r) { ok[r[0] + '__' + r[1]] = 1; });
-  const oggi = data_(), vecchio = data_(new Date(Date.now() - 7 * 864e5)), h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-  const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/staffTurni';
-  let pagina = '';
-  do {
-    const r = UrlFetchApp.fetch(base + '?pageSize=300' + (pagina ? '&pageToken=' + pagina : ''), { headers: h, muteHttpExceptions: true });
-    if (r.getResponseCode() >= 300) return;
-    const j = JSON.parse(r.getContentText());
-    (j.documents || []).forEach(function (d) {
-      const id = decodeURIComponent(d.name.split('/').pop()), giorno = id.split('__')[1] || '';
-      if ((giorno >= oggi && !ok[id]) || giorno < vecchio) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + d.name, { method: 'delete', headers: h, muteHttpExceptions: true });
-    });
-    pagina = j.nextPageToken || '';
-  } while (pagina);
-  // i turni cambiati vanno ripubblicati: svuota la memoria dei pubblicati
-  nuove.forEach(function (r) { CacheService.getScriptCache().remove('ht_' + Utilities.base64EncodeWebSafe(r[0] + '__' + r[1]).slice(0, 200)); });
-}
