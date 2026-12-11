@@ -109,6 +109,10 @@ service cloud.firestore {
       allow create: if staff() && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
       allow delete: if staff() && (titolare() || resource.data.nome == chi());
     }
+    match /push/{nome} {
+      allow create, update: if staff() && nome == chi() && request.resource.data.keys().hasOnly(['tok', 'agg', 'ua'])
+        && request.resource.data.tok is string && request.resource.data.tok.size() < 600;
+    }
     match /fotoMansioni/{id} {
       allow create: if staff() && request.resource.data.nome == chi() && request.resource.data.img is string
         && request.resource.data.img.size() < 900000;

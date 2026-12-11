@@ -478,3 +478,147 @@ function hubArchiviaFoto_() {
     } catch (e) { console.log('Foto hub ' + d.name + ': ' + e); }
   });
 }
+
+/* ---------- ALP HUB · promemoria (notifiche push) e turni automatici da Fluida ---------- */
+const HUB_LINK = 'https://alpsp.github.io/rider/hub/';
+
+/** Da eseguire UNA volta dall'editor dopo installaHub: trigger promemoria (ogni minuto) e Fluida (ogni mattina alle 6). */
+function installaHub2() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['hubPromemoria', 'hubFluida'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('hubPromemoria').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('hubFluida').timeBased().everyDays(1).atHour(6).nearMinute(5).inTimezone('Europe/Rome').create();
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('FLUIDA_KEY')) hubFluida(); else console.log('Manca FLUIDA_KEY nelle proprietà dello script: turni Fluida non attivi');
+  console.log('Promemoria attivi ✓');
+}
+
+const hhmm_ = function (hhmm) { const p = String(hhmm || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); };
+/** Ogni minuto: "Ricordati di timbrare" 3 min prima di ogni turno, "Non hai timbrato l'uscita?" 20 min dopo la fine. */
+function hubPromemoria() {
+  const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
+  if (m < 9 * 60 + 30) return;
+  const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp_t_' + oggi;
+  let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
+  if (!turni) {
+    turni = [];
+    righe_('Turni staff').forEach(function (r) {
+      const d = r.Data instanceof Date ? data_(r.Data) : String(r.Data).slice(0, 10);
+      if (d !== oggi || !r.Nome) return;
+      const pezzi = String(r.Note || '').match(/\d\d:\d\d–\d\d:\d\d/g);
+      (pezzi || [String(r.Inizio instanceof Date ? ora_(r.Inizio) : r.Inizio) + '–' + String(r.Fine instanceof Date ? ora_(r.Fine) : r.Fine)])
+        .forEach(function (p) { const x = p.split('–'); turni.push({ n: String(r.Nome), i: x[0], f: x[1] }); });
+    });
+    c.put(kt, JSON.stringify(turni), 600);
+  }
+  let timbr = null;
+  turni.forEach(function (t) {
+    const ini = hhmm_(t.i), fin = hhmm_(t.f), k = 'hp_' + t.n + '_' + t.i;
+    if (m >= ini - 3 && m < ini && !c.get(k + 'a')) {
+      c.put(k + 'a', '1', 21600);
+      hubPush_(t.n, 'Ricordati di timbrare', 'Il tuo turno inizia alle ' + t.i + '. Tieni premuto il pulsante per 4 secondi.');
+    }
+    if (m >= fin + 20 && m < fin + 30 && !c.get(k + 'u')) {
+      c.put(k + 'u', '1', 21600);
+      if (!timbr) timbr = hubTimbratureOggi_(oggi);
+      const mie = timbr.filter(function (x) { return x.nome === t.n && x.ms >= hubMs_(oggi, ini - 120); });
+      const ult = mie[mie.length - 1];
+      if (!ult || ult.tipo !== 'uscita') hubPush_(t.n, 'Non hai timbrato?', 'Il turno è finito alle ' + t.f + ': ricordati di timbrare l\'uscita.');
+    }
+  });
+}
+function hubMs_(giorno, minuti) {
+  const d = Utilities.parseDate(giorno + ' 00:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm');
+  return d.getTime() + minuti * 60000;
+}
+function hubTimbratureOggi_(oggi) {
+  const url = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents:runQuery';
+  const q = { structuredQuery: { from: [{ collectionId: 'timbrature' }], where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'EQUAL', value: { stringValue: oggi } } } } };
+  const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify(q) });
+  if (r.getResponseCode() >= 300) return [];
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    const o = {}; Object.keys(x.document.fields || {}).forEach(function (k) { o[k] = fbVal_(x.document.fields[k]); }); return o;
+  }).sort(function (a, b) { return a.ms - b.ms; });
+}
+/** Notifica sul telefono (Firebase Cloud Messaging). Il telefono salva il suo indirizzo in push/<nome>. */
+function hubPush_(nome, titolo, testo) {
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/push/' + encodeURIComponent(nome), { headers: h, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) return false;
+  const tok = fbVal_((JSON.parse(r.getContentText()).fields || {}).tok);
+  if (!tok) return false;
+  const s = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + FB_PROGETTO + '/messages:send', {
+    method: 'post', contentType: 'application/json', headers: h, muteHttpExceptions: true,
+    payload: JSON.stringify({ message: { token: tok, webpush: { notification: { title: titolo, body: testo, icon: HUB_LINK + 'icone/icona-192.png' }, fcm_options: { link: HUB_LINK } } } })
+  });
+  if (s.getResponseCode() >= 300) console.log('Push ' + nome + ': ' + s.getContentText().slice(0, 200));
+  return s.getResponseCode() < 300;
+}
+/** Prova dall'editor: manda una notifica ad Andrea. */
+function provaNotifica() { console.log('Inviata: ' + hubPush_('Andrea Colnago', 'ALP HUB', 'Le notifiche funzionano ✓')); }
+
+/** Ogni mattina: legge da Fluida i turni previsti (oggi + 21 giorni) e aggiorna "Turni staff" e l'app.
+    Chiave e azienda nelle proprietà dello script: FLUIDA_KEY, FLUIDA_COMPANY_ID. Giorni di chiusura: HUB_CHIUSO (es. 2026-12-25,2027-01-06). */
+function hubFluida() {
+  const pr = PropertiesService.getScriptProperties(), key = pr.getProperty('FLUIDA_KEY'), az = pr.getProperty('FLUIDA_COMPANY_ID');
+  if (!key || !az) { console.log('Fluida: mancano FLUIDA_KEY / FLUIDA_COMPANY_ID'); return; }
+  const chiuso = String(pr.getProperty('HUB_CHIUSO') || '2026-12-25').split(',').map(function (s) { return s.trim(); });
+  const get = function (p) {
+    const r = UrlFetchApp.fetch('https://api.fluida.io' + p, { headers: { 'x-fluida-app-uuid': key, Accept: 'application/json' }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Fluida ' + r.getResponseCode());
+    return JSON.parse(r.getContentText());
+  };
+  const oggi = data_(), fine = data_(new Date(Date.now() + 21 * 864e5));
+  const norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(String).sort().join(' '); };
+  const staff = {}; righe_('Staff').forEach(function (r) { staff[norm(r.Nome)] = r.Nome; });
+  const utenti = {}; (get('/api/v1/users/by_company/' + az).data || []).forEach(function (u) {
+    utenti[u.id] = staff[norm(u.firstname + ' ' + u.lastname)] || (u.firstname + ' ' + u.lastname).replace(/\w\S*/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); });
+  });
+  const cal = get('/api/v1/calendar/company/' + az + '?start_date=' + oggi + '&end_date=' + fine).data || [];
+  const nuove = [];
+  cal.forEach(function (x) {
+    if (chiuso.indexOf(x.day) >= 0) return;
+    let pezzi = [];
+    (x.flexible_schedule || []).forEach(function (s) {
+      if (s.type_name !== 'work' && s.presence !== true) return;
+      const m = String(s.shift_name || '').match(/\d\d:\d\d\s*>\s*\d\d:\d\d/g) || [];
+      m.forEach(function (p) { const q = p.split('>'); pezzi.push([q[0].trim(), q[1].trim()]); });
+    });
+    if (!pezzi.length) return;
+    pezzi.sort();
+    nuove.push([utenti[x.user_id] || '?', x.day, "'" + pezzi[0][0], "'" + pezzi[pezzi.length - 1][1],
+      pezzi.length > 1 ? pezzi.map(function (p) { return p[0] + '–' + p[1]; }).join(' · ') : '']);
+  });
+  // riscrive la scheda: tiene il passato, sostituisce da oggi in poi
+  const sh = sh_('Turni staff'), v = sh.getDataRange().getValues(), h = v.shift();
+  const tenere = v.filter(function (r) { const d = r[1] instanceof Date ? data_(r[1]) : String(r[1]).slice(0, 10); return d && d < oggi; });
+  sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), h.length).clearContent();
+  const tutte = tenere.concat(nuove.sort(function (a, b) { return (a[1] + a[0]).localeCompare(b[1] + b[0]); }));
+  if (tutte.length) sh.getRange(2, 1, tutte.length, 5).setValues(tutte.map(function (r) { return r.slice(0, 5); }));
+  delete LETTE_['Turni staff'];
+  CacheService.getScriptCache().remove('hp_t_' + oggi);
+  hubPulisciTurni_(nuove);
+  hubPubblicaTurni_();
+  console.log('Fluida: ' + nuove.length + ' turni dal ' + oggi + ' al ' + fine);
+}
+/** Toglie dall'app i turni non più previsti (cancellati su Fluida o passati da oltre 7 giorni). */
+function hubPulisciTurni_(nuove) {
+  const ok = {}; nuove.forEach(function (r) { ok[r[0] + '__' + r[1]] = 1; });
+  const oggi = data_(), vecchio = data_(new Date(Date.now() - 7 * 864e5)), h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/staffTurni';
+  let pagina = '';
+  do {
+    const r = UrlFetchApp.fetch(base + '?pageSize=300' + (pagina ? '&pageToken=' + pagina : ''), { headers: h, muteHttpExceptions: true });
+    if (r.getResponseCode() >= 300) return;
+    const j = JSON.parse(r.getContentText());
+    (j.documents || []).forEach(function (d) {
+      const id = decodeURIComponent(d.name.split('/').pop()), giorno = id.split('__')[1] || '';
+      if ((giorno >= oggi && !ok[id]) || giorno < vecchio) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + d.name, { method: 'delete', headers: h, muteHttpExceptions: true });
+    });
+    pagina = j.nextPageToken || '';
+  } while (pagina);
+  // i turni cambiati vanno ripubblicati: svuota la memoria dei pubblicati
+  nuove.forEach(function (r) { CacheService.getScriptCache().remove('ht_' + Utilities.base64EncodeWebSafe(r[0] + '__' + r[1]).slice(0, 200)); });
+}

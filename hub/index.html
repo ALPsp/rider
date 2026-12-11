@@ -102,6 +102,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   <!-- OGGI -->
   <section class="view on" id="v-oggi">
+    <div class="card hide" id="notBanner" style="background:var(--ink);color:#fff;flex-direction:row;align-items:center;gap:12px"><span style="flex:1;font-size:14px;font-weight:700">Attiva le notifiche per i promemoria di timbratura</span><button class="btn" style="height:40px;font-size:14px;background:var(--lime);color:var(--ink)" id="notBtn">Attiva</button></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:12px">
       <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
         <span class="lab">IL TUO TURNO</span>
@@ -165,6 +166,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- PROFILO -->
   <section class="view" id="v-profilo">
     <div class="card"><h2 id="pNome"></h2><span class="mut s13" id="pRuolo"></span></div>
+    <div class="card"><div class="row sp"><span class="b8">Notifiche</span><button class="btn g" style="height:40px;font-size:14px" id="pNot">Attiva</button></div><span class="s12 mut" id="pNotTxt">Promemoria 3 minuti prima del turno e se dimentichi di timbrare l'uscita.</span></div>
     <div class="card"><div class="row sp"><span class="b8">Sblocco con Face ID</span><button class="btn g" style="height:40px;font-size:14px" id="pFace">Attiva</button></div><span class="s12 mut">Se lo attivi, all'apertura l'app chiede Face ID o l'impronta.</span></div>
     <div class="card"><span class="s12 mut">Consiglio: aggiungi l'app alla schermata Home (Condividi › Aggiungi a Home) per aprirla al volo.</span></div>
     <button class="btn g" id="pEsci" style="color:var(--rosso)">Esci da questo telefono</button>
@@ -228,7 +230,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   function entra() {
     if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
-    show('app'); disegnaNav(); intestazione(); ascolta(); render();
+    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche();
+    if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { if (F) salvaToken().then(statoNotifiche, () => {}); }, 3000);
   }
 
   /* ---------- LOGIN ---------- */
@@ -460,6 +463,33 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     try { await F.fs.setDoc(F.fs.doc(F.db, 'mansioni', id), d); $('#mForm').classList.add('hide'); toast('Mansione salvata'); } catch (err) { toast('Non salvata: ' + err.message, 1); }
   };
   $('#fDel').onclick = async () => { const id = $('#fId').value; if (!id || !confirm('Eliminare questa mansione?')) return; await F.fs.deleteDoc(F.fs.doc(F.db, 'mansioni', id)); $('#mForm').classList.add('hide'); toast('Eliminata'); };
+
+
+  /* ---------- NOTIFICHE (promemoria) ---------- */
+  const VAPID = 'BAdvu7Z_B34KQNts1v9NpvbCZSq_dMoy077JyP-2sfrpaCX1KI1ydRhpVaYz0iGrBTnODj8AEvzmcQo3_VMwW4s';
+  const casa = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  async function salvaToken() {
+    const V = '12.19.0', a = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), m = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-messaging.js`);
+    if (!(await m.isSupported())) throw new Error('non supportate');
+    const reg = await navigator.serviceWorker.ready;
+    const tok = await m.getToken(m.getMessaging(a.getApp()), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!tok) throw new Error('nessun token');
+    await F.fs.setDoc(F.fs.doc(F.db, 'push', me.nome), { tok, agg: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+    localStorage.setItem('hub_push', '1');
+  }
+  async function attivaNotifiche() {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) return toast(casa() ? 'Notifiche non disponibili su questo telefono' : 'Prima aggiungi l\'app alla schermata Home (Condividi › Aggiungi a Home)', 1);
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') return toast('Notifiche non consentite: attivale da Impostazioni › Notifiche › ALP HUB', 1);
+    try { await salvaToken(); toast('Notifiche attive'); } catch (e) { toast('Notifiche non attivate: riprova', 1); }
+    statoNotifiche();
+  }
+  function statoNotifiche() {
+    const on = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('hub_push');
+    $('#notBanner').classList.toggle('hide', !!on || !casa());
+    $('#pNot').textContent = on ? 'Attive' : 'Attiva'; $('#pNot').disabled = !!on;
+  }
+  $('#notBtn').onclick = $('#pNot').onclick = attivaNotifiche;
 
   /* ---------- PROFILO ---------- */
   function profilo() {
