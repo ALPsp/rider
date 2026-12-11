@@ -18,6 +18,8 @@
 button,a,.task,.day,[data-go],label.chips label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .08s ease,filter .08s ease}
 button:active,a:active,.task:active,.day:active{transform:scale(.97);filter:brightness(.95)}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
+body{background:linear-gradient(rgba(245,242,236,.55),rgba(245,242,236,.55)),url(sfondo.jpg) center top/cover fixed var(--bg)}
+@media (min-width:768px){body{background-image:linear-gradient(rgba(245,242,236,.55),rgba(245,242,236,.55)),url(sfondo-largo.jpg)}}
 button{font-family:inherit;color:inherit}
 h1,h2{font-family:Fredoka,sans-serif;font-weight:600;margin:0}
 h1{font-size:26px;line-height:30px}h2{font-size:18px}
@@ -209,6 +211,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       <form id="mForm" class="hide" style="display:flex;flex-direction:column;gap:10px">
         <input type="hidden" id="fId">
         <label>Cosa fare<input id="fTit" maxlength="80" required placeholder="Es. Vetrina e banco puliti"></label>
+        <label>Gruppo<input id="fGru" maxlength="40" placeholder="Es. Apertura cena" list="fGruL"><datalist id="fGruL"></datalist></label>
+        <label>Dettagli (un passo per riga)<textarea id="fNota" rows="4" maxlength="600" style="resize:vertical"></textarea></label>
         <label>Per chi<div class="chips" id="fRuoli"></div></label>
         <label>Giorni<div class="chips" id="fGiorni"></div></label>
         <div class="row"><label style="flex:1">Fascia<select id="fFascia"><option value="cena">Cena</option><option value="pranzo">Pranzo</option><option value="sempre">Sempre</option></select></label><label style="flex:1">Entro le<input id="fEntro" type="time" value="18:00"></label></div>
@@ -555,14 +559,19 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   }
   function renderElenco() {
     if (me.r !== 'titolare') return;
-    const l = Object.values(mansioni).sort((a, b) => (a.fascia + a.entro).localeCompare(b.fascia + b.entro));
-    $('#mElenco').innerHTML = l.length ? l.map(m => `<button class="li" data-ed="${m.id}" style="width:100%;border:none;background:none;text-align:left;padding:8px 0"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc((m.ruoli || []).map(r => RUOLI[r] || 'Tutti').join(', '))} · ${esc(m.fascia)} · entro ${esc(m.entro)} · ${(m.giorni || []).map(g => GG[g].slice(0, 2)).join(' ')}${m.foto ? ' · foto' : ''}</span></span></button>`).join('') : '<span class="s13 mut">Nessuna mansione: crea la prima con "+ Nuova".</span>';
+    const l = Object.values(mansioni).sort((a, b) => (b.fascia === 'pranzo') - (a.fascia === 'pranzo') || String(a.entro).localeCompare(String(b.entro)) || String(a.gruppo || '').localeCompare(String(b.gruppo || '')) || (a.ordine || 0) - (b.ordine || 0));
+    let gp = null;
+    $('#mElenco').innerHTML = l.length ? l.map(m => {
+      const g = m.gruppo || 'Senza gruppo', h = g !== gp ? `<span class="lab" style="display:block;margin-top:10px">${esc(g.toUpperCase())} · ${esc(m.fascia)} · entro ${esc(m.entro)}</span>` : ''; gp = g;
+      return h + `<button class="li" data-ed="${m.id}" style="width:100%;border:none;background:none;text-align:left;padding:8px 0"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc((m.ruoli || []).map(r => RUOLI[r] || 'Tutti').join(', '))} · ${(m.giorni || []).map(g => GG[g].slice(0, 2)).join(' ')}${m.foto ? ' · foto' : ''}</span></span></button>`;
+    }).join('') : '<span class="s13 mut">Nessuna mansione: crea la prima con "+ Nuova".</span>';
   }
   $('#fRuoli').innerHTML = ['tutti', 'cassiere', 'rider', 'responsabile'].map(r => `<label><input type="checkbox" value="${r}"> ${r === 'tutti' ? 'Tutti' : RUOLI[r]}</label>`).join('');
   $('#fGiorni').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(g => `<label><input type="checkbox" value="${g}" checked> ${GG[g].slice(0, 1) + GG[g].slice(1).toLowerCase()}</label>`).join('');
   function apriForm(m) {
     $('#mForm').classList.remove('hide'); $('#fDel').classList.toggle('hide', !m);
-    $('#fId').value = m ? m.id : ''; $('#fTit').value = m ? m.titolo : ''; $('#fFascia').value = m ? m.fascia : 'cena'; $('#fEntro').value = m ? m.entro : '18:00'; $('#fFoto').checked = !!(m && m.foto);
+    $('#fId').value = m ? m.id : ''; $('#fTit').value = m ? m.titolo : ''; $('#fGru').value = m ? (m.gruppo || '') : ''; $('#fNota').value = m ? (m.nota || '') : '';
+    $('#fGruL').innerHTML = Array.from(new Set(Object.values(mansioni).map(x => x.gruppo).filter(Boolean))).sort().map(g => `<option value="${esc(g)}">`).join(''); $('#fFascia').value = m ? m.fascia : 'cena'; $('#fEntro').value = m ? m.entro : '18:00'; $('#fFoto').checked = !!(m && m.foto);
     $$('#fRuoli input').forEach(x => x.checked = m ? (m.ruoli || []).indexOf(x.value) >= 0 : x.value === 'cassiere');
     $$('#fGiorni input').forEach(x => x.checked = m ? (m.giorni || []).indexOf(Number(x.value)) >= 0 : true);
     $('#fTit').focus();
@@ -572,7 +581,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   $('#mElenco').onclick = e => { const b = e.target.closest('[data-ed]'); if (b) apriForm(mansioni[b.dataset.ed]); };
   $('#mForm').onsubmit = async e => {
     e.preventDefault();
-    const d = { titolo: $('#fTit').value.trim(), fascia: $('#fFascia').value, entro: $('#fEntro').value, foto: $('#fFoto').checked, attiva: true,
+    const vecchia = mansioni[$('#fId').value] || {};
+    const d = { gruppo: $('#fGru').value.trim(), nota: $('#fNota').value.trim(), ordine: vecchia.ordine || 99, titolo: $('#fTit').value.trim(), fascia: $('#fFascia').value, entro: $('#fEntro').value, foto: $('#fFoto').checked, attiva: true,
       ruoli: $$('#fRuoli input:checked').map(x => x.value), giorni: $$('#fGiorni input:checked').map(x => Number(x.value)), agg: Date.now() };
     if (!d.titolo || !d.ruoli.length || !d.giorni.length) return toast('Scrivi la mansione e scegli per chi e quali giorni', 1);
     const id = $('#fId').value || ('m' + Date.now().toString(36));
