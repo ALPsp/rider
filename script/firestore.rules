@@ -144,6 +144,7 @@ service cloud.firestore {
             && request.resource.data.letti.diff(resource.data.letti).affectedKeys().hasOnly([chi()])));
       allow delete: if titolare() || (staff() && resource.data.autore == chi() && resource.data.stato == 'attesa');
     }
+    match /verifiche/{id} { allow read, write: if titolare(); }
     match /push/{nome} {
       allow create, update: if staff() && nome == chi() && request.resource.data.keys().hasOnly(['tok', 'agg', 'ua'])
         && request.resource.data.tok is string && request.resource.data.tok.size() < 600;

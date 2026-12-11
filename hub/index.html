@@ -181,6 +181,11 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
     <div class="card titolare-only">
+      <div class="row sp"><h2>Verifica presenze</h2><span class="b8 mut s13" id="vN"></span></div>
+      <div class="row"><label style="flex:1">Mese<input type="month" id="vMese"></label><button class="btn k" id="vExport" style="align-self:flex-end">Export paghe</button></div>
+      <div id="vLista"></div>
+    </div>
+    <div class="card titolare-only">
       <div class="row sp"><h2>Orari settimanali</h2><span class="s12 mut">valgono ogni settimana</span></div>
       <label>Persona<select id="oNome"></select></label>
       <div id="oGiorni" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -226,6 +231,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbwzKqDFmwR66rYvYyHV4Ih1mdb4jtuXlwYGJskz69RNnCKwuONjjDLgIU8nRQBmYwJf/exec";</script>
 <script src="../fb.js"></script>
+<script src="verifica.js"></script>
 <script>
 (function () {
   'use strict';
@@ -326,7 +332,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (!F || !me) return;
     stop.forEach(f => f()); stop = [];
     const { fs, db } = F, q = (c, ...w) => fs.query(fs.collection(db, c), ...w), on = (qq, cb) => stop.push(fs.onSnapshot(qq, cb, e => console.log(e)));
-    if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); }); calcolaTurni(); renderOrariEd(); });
+    if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); }); calcolaTurni(); renderOrariEd(); if (window.Verifica) Verifica.disegna(); });
     else on(fs.doc(db, 'staffOrari', me.nome), d => { orari = d.exists() ? { [me.nome]: d.data() } : {}; calcolaTurni(); });
     on(q('richieste', fs.where('nome', '==', me.nome)), s => { rMie = {}; s.forEach(d => { rMie[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
     on(q('richieste', fs.where('sostituto', '==', me.nome)), s => { rSost = {}; s.forEach(d => { rSost[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
@@ -364,6 +370,19 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     render();
   }
 
+  function turnoPezzi(nome, k) {
+    const e = ecc[k] || {}; if (e.chiuso) return [];
+    let p = pezzi((orari[nome] || {})[SETT[new Date(k + 'T12:00').getDay()]]);
+    let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+    if (nome in sp) { const v = String(sp[nome] || ''); p = v.charAt(0) === '+' ? p.concat(pezzi(v)) : pezzi(v); }
+    return p.sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  let verificaPartita = false;
+  function avviaVerifica() {
+    if (verificaPartita || !F || me.r !== 'titolare' || !window.Verifica) return; verificaPartita = true;
+    Verifica.avvia({ $, F: () => F, ymd, oggi, esc, toast, dataIt, MESI, turnoPezzi, orari: () => orari });
+  }
+
   /* ---------- NAVIGAZIONE ---------- */
   function disegnaNav() {
     const voci = capo() ? ['oggi', 'turni', 'bacheca', 'gestione', 'profilo'] : ['oggi', 'mansioni', 'turni', 'bacheca', 'profilo'];
@@ -378,6 +397,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' }[v];
     if (v === 'profilo') profilo();
     if (v === 'bacheca') renderBacheca();
+    if (v === 'gestione') { avviaVerifica(); if (window.Verifica) Verifica.disegna(); }
     scrollTo(0, 0);
   }
   function intestazione() { const d = new Date(); $('#oggiTxt').textContent = GGL[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()] + ' · ' + (RUOLI[me.r] || ''); $('#titolo').textContent = 'Ciao ' + me.nome.split(' ')[0]; }
