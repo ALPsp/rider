@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Manuale APP RIDER · Amo la Pizza</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -213,6 +213,8 @@ footer img { height:38px; opacity:.85; display:block; margin:0 auto 8px; }
 .flussoM{stroke-dasharray:2 12;animation:sxf 1s linear infinite}@keyframes sxf{to{stroke-dashoffset:-14}}
 .sx-vai{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;font-size:15px;padding:12px 18px;margin:0 0 14px}
 </style>
+<style>/* niente zoom: schermo sempre fermo e a misura */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}input,select,textarea{font-size:16px!important}</style>
+<script>document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <header>

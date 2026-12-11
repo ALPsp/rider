@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -116,6 +116,8 @@ window.onerror = function (m, u, l) { try { ALP.toast('Errore: ' + m + ' (riga '
   .slot.ok { border:0; background:var(--verde); color:#fff; } .slot.no { border:2px solid var(--rosso2); color:var(--rosso2); }
   .sugg { background:#eef6d2; border-radius:12px; padding:9px 11px; font-size:13px; line-height:19px; }
 </style>
+<style>/* niente zoom: schermo sempre fermo e a misura */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}input,select,textarea{font-size:16px!important}</style>
+<script>document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <div id="mappa"></div>

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ALP HUB">
@@ -66,6 +66,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 .li{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid #f0ebe3;gap:8px}
 .li:last-child{border-bottom:none}
 </style>
+<style>/* niente zoom: schermo sempre fermo e a misura */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}input,select,textarea{font-size:16px!important}</style>
+<script>document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <div id="boot" class="full" style="align-items:center"><img src="marchio.png" alt="Amo la Pizza" style="width:72px"></div>

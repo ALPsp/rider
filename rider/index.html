@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -69,6 +69,8 @@ window.onerror = function (m, u, l) { try { ALP.toast('Errore: ' + m + ' (riga '
   .pin { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .pin button { font-size:26px; font-weight:800; min-height:62px; border-radius:18px; border:0; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.06); color:var(--ink); }
   .punti { display:flex; justify-content:center; gap:12px; } .punti i { width:16px; height:16px; border-radius:50%; background:#e2dbd0; } .punti i.on { background:var(--rosso2); }
 </style>
+<style>/* niente zoom: schermo sempre fermo e a misura */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}input,select,textarea{font-size:16px!important}</style>
+<script>document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <div class="top"><img src="../img/marchio.png" alt="Amo la Pizza"><div class="chi" id="chi">Rider<small>Amo la Pizza</small></div><span id="topbtn"></span></div>
