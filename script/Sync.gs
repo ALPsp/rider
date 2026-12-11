@@ -510,7 +510,7 @@ function hubPulisciVecchi_() {
 
 /** Elenco dei nomi per la schermata di accesso (niente PIN). */
 function hubNomi() {
-  return hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; }).map(function (r) { return r.Nome; });
+  return hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO' && !/^prova /i.test(String(r.Nome)); }).map(function (r) { return r.Nome; }).concat(hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO' && /^prova /i.test(String(r.Nome)); }).map(function (r) { return r.Nome; }));
 }
 /** Nome + PIN → abilita questo telefono (fbDopo_ scrive staffAccessi/<id del telefono>). */
 function hubAccedi(nome, pin) {
@@ -521,8 +521,9 @@ function hubAccedi(nome, pin) {
   })[0];
   if (!r) { c.put(kb, String(Number(c.get(kb) || 0) + 1), 900); Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
   c.remove(kb);
-  const out = { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
-  if (out.ruolo === 'rider') {   // stesso accesso anche per l'app rider: nome come nella scheda Rider (es. "Duca", "Claudio")
+  const ruoli = String(r.Ruolo || 'cassiere').toLowerCase().split(/[,;\s]+/).filter(String);
+  const out = { nome: r.Nome, ruolo: ruoli[0], ruoli: ruoli.join(',') };
+  if (ruoli.indexOf('rider') >= 0) {   // stesso accesso anche per l'app rider: nome come nella scheda Rider (es. "Duca", "Claudio")
     const parti = String(r.Nome).toLowerCase().split(/\s+/);
     const x = piccola_('Rider').filter(function (z) { return String(z.Attivo).toUpperCase() !== 'NO' && parti.indexOf(String(z.Nome).trim().toLowerCase()) >= 0; })[0];
     if (x) out.rider = x.Nome;
@@ -737,12 +738,12 @@ function hubAvvisiMessaggi_() {
 /* ---------- sicurezza: accessi revocati e backup notturno ---------- */
 /** Chi è disattivato (Attivo = NO) o tolto dalla scheda Staff perde subito l'accesso su tutti i telefoni. */
 function hubRevoca_() {
-  const attivi = {}; hubRighe_('Staff').forEach(function (r) { if (String(r.Attivo).toUpperCase() !== 'NO') attivi[r.Nome] = String(r.Ruolo).toLowerCase(); });
+  const attivi = {}; hubRighe_('Staff').forEach(function (r) { if (String(r.Attivo).toUpperCase() !== 'NO') attivi[r.Nome] = String(r.Ruolo).toLowerCase().split(/[,;\s]+/).filter(String); });
   const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, acc = hubLista_('staffAccessi');
   Object.keys(acc).forEach(function (uid) {
     const a = acc[uid], ok = attivi[a.nome];
     if (!ok) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/staffAccessi/' + uid, { method: 'delete', headers: h, muteHttpExceptions: true });
-    else if (ok !== a.r) fbScrivi_('staffAccessi/' + uid, { nome: a.nome, r: ok });   // ruolo cambiato nella scheda Staff
+    else if (ok[0] !== a.r || ok.join(',') !== (a.rr || a.r)) fbScrivi_('staffAccessi/' + uid, { nome: a.nome, r: ok[0], rr: ok.join(',') });   // ruoli cambiati nella scheda Staff
   });
 }
 /** Ogni notte alle 3: copia di sicurezza dei dati dell'hub su Drive (cartella "ALP HUB – Backup", ultimi 30 giorni). */
