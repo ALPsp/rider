@@ -765,3 +765,28 @@ function installaBackup() {
   hubBackup();
   console.log('Backup notturno attivo ✓');
 }
+
+/* ---------- pulizia dei dati di prova (utenti "Prova …" e mansioni "PROVA …") ---------- */
+function hubPulisciProve() {
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/';
+  const prova = function (n) { return /^prova /i.test(String(n || '')); };
+  const via = function (c, id) { UrlFetchApp.fetch(base + c + '/' + encodeURIComponent(id), { method: 'delete', headers: h, muteHttpExceptions: true }); n++; };
+  let n = 0;
+  ['timbrature', 'spunte', 'richieste', 'fotoMansioni'].forEach(function (c) { const l = hubLista_(c); Object.keys(l).forEach(function (id) { if (prova(l[id].nome)) via(c, id); }); });
+  const m = hubLista_('messaggi'); Object.keys(m).forEach(function (id) { if (prova(m[id].autore) || /^PROVA/i.test(String(m[id].testo || ''))) via('messaggi', id); });
+  const ma = hubLista_('mansioni'); Object.keys(ma).forEach(function (id) { if (/^PROVA/i.test(String(ma[id].titolo || ''))) via('mansioni', id); });
+  ['staffOrari', 'push', 'verifiche'].forEach(function (c) { const l = hubLista_(c); Object.keys(l).forEach(function (id) { if (prova(id) || prova(l[id].nome)) via(c, id); }); });
+  const e = hubLista_('staffEccezioni');
+  Object.keys(e).forEach(function (d) {
+    let sp = {}; try { sp = e[d].speciali ? JSON.parse(e[d].speciali) : {}; } catch (x) {}
+    const k = Object.keys(sp).filter(prova); if (!k.length) return;
+    k.forEach(function (x) { delete sp[x]; });
+    if (!Object.keys(sp).length && !e[d].chiuso && !e[d].blocco) via('staffEccezioni', d);
+    else fbScrivi_('staffEccezioni/' + d, { chiuso: e[d].chiuso || '', blocco: e[d].blocco || '', speciali: JSON.stringify(sp) });
+  });
+  ['Timbrature', 'Spunte'].forEach(function (s) {
+    const sh = hubSS_().getSheetByName(s), v = sh.getDataRange().getValues();
+    for (let i = v.length - 1; i >= 1; i--) if (prova(v[i][s === 'Timbrature' ? 1 : 2])) sh.deleteRow(i + 1);
+  });
+  console.log('Dati di prova tolti: ' + n);
+}
