@@ -466,10 +466,10 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   async function timbra() {
     if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
     $('#tbH').textContent = 'controllo GPS…';
-    let c;
-    try { c = await posP; } catch (e) { arc.style.strokeDashoffset = C; renderTurno(); return toast(e && e.code === 1 ? 'Consenti la posizione per timbrare (Impostazioni › Safari › Posizione)' : 'GPS non disponibile: riprova all\'aperto', 1); }
-    const dist = metri(PIZZERIA, [c.latitude, c.longitude]), acc = Math.round(c.accuracy || 0);
-    if (dist > RAGGIO && dist - Math.min(acc, 40) > RAGGIO) { arc.style.strokeDashoffset = C; renderTurno(); return toast(`Sei a ${dist} m dalla pizzeria: per timbrare devi essere qui`, 1); }
+    let c; const libero = me.r === 'titolare';          // titolari: timbrano sempre, senza limite GPS (per le prove)
+    try { c = await posP; } catch (e) { if (!libero) { arc.style.strokeDashoffset = C; renderTurno(); return toast(e && e.code === 1 ? 'Consenti la posizione per timbrare (Impostazioni › Safari › Posizione)' : 'GPS non disponibile: riprova all\'aperto', 1); } c = { latitude: null, longitude: null, accuracy: null }; }
+    const dist = c.latitude == null ? -1 : metri(PIZZERIA, [c.latitude, c.longitude]), acc = Math.round(c.accuracy || 0);
+    if (!libero && dist > RAGGIO && dist - Math.min(acc, 40) > RAGGIO) { arc.style.strokeDashoffset = C; renderTurno(); return toast(`Sei a ${dist} m dalla pizzeria: per timbrare devi essere qui`, 1); }
     const ult = timbr[timbr.length - 1], tipo = ult && ult.tipo === 'entrata' ? 'uscita' : 'entrata', now = Date.now();
     const doc = { nome: me.nome, r: me.r, tipo, quando: F.fs.serverTimestamp(), ms: now, agg: now, data: oggi(), lat: c.latitude, lng: c.longitude, acc, dist, off: !navigator.onLine };
     timbr.push(Object.assign({}, doc)); renderTurno();                      // subito a schermo
