@@ -116,6 +116,20 @@ service cloud.firestore {
       allow create: if staff() && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
       allow delete: if staff() && (titolare() || resource.data.nome == chi());
     }
+    // richieste: cambio turno, ferie, permesso, malattia (la malattia la vedono solo il dipendente e i titolari)
+    match /richieste/{id} {
+      allow read: if staff() && (titolare() || resource.data.nome == chi() || resource.data.get('sostituto', '') == chi()
+        || (capo() && resource.data.stato in ['attesa_resp', 'attesa_titolare', 'confermata', 'rifiutata', 'annullata']));
+      allow create: if staff() && request.resource.data.nome == chi()
+        && request.resource.data.tipo in ['cambio', 'ferie', 'permesso', 'malattia']
+        && request.resource.data.stato == (request.resource.data.tipo == 'cambio' ? 'attesa_sostituto' : (request.resource.data.tipo == 'malattia' ? 'segnalata' : 'attesa_resp'))
+        && (!('img' in request.resource.data) || request.resource.data.img.size() < 900000);
+      allow update: if staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'storia', 'agg'])
+        && (titolare()
+          || (capo() && resource.data.tipo != 'malattia' && resource.data.stato == 'attesa_resp' && request.resource.data.stato in ['attesa_titolare', 'rifiutata'])
+          || (resource.data.get('sostituto', '') == chi() && resource.data.stato == 'attesa_sostituto' && request.resource.data.stato in ['attesa_resp', 'rifiutata'])
+          || (resource.data.nome == chi() && resource.data.stato in ['attesa_sostituto', 'attesa_resp', 'attesa_titolare'] && request.resource.data.stato == 'annullata'));
+    }
     match /push/{nome} {
       allow create, update: if staff() && nome == chi() && request.resource.data.keys().hasOnly(['tok', 'agg', 'ua'])
         && request.resource.data.tok is string && request.resource.data.tok.size() < 600;

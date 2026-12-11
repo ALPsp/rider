@@ -609,7 +609,9 @@ const hhmm_ = function (t) { const p = String(t || '').split(':'); return Number
 /** Ogni minuto: "Ricordati di timbrare" 3 min prima di ogni turno, "Non hai timbrato?" 20 min dopo la fine se manca l'uscita. */
 function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
-  if (m < 9 * 60 + 30 || !hubSS_()) return;
+  if (!hubSS_()) return;
+  try { hubAvvisiRichieste_(); hubBancaOre_(); } catch (e) { console.log('Richieste: ' + e); }
+  if (m < 9 * 60 + 30) return;
   const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
   if (!turni) { turni = hubTurniGiorno_(oggi, hubLista_('staffOrari'), hubLista_('staffEccezioni')); c.put(kt, JSON.stringify(turni), 600); }
@@ -657,3 +659,45 @@ function hubPush_(nome, titolo, testo) {
 }
 /** Prova dall'editor: manda una notifica ad Andrea. */
 function provaNotifica() { console.log('Inviata: ' + hubPush_('Andrea Colnago', 'ALP HUB', 'Le notifiche funzionano ✓')); }
+
+/* ---------- richieste: notifiche a chi deve rispondere (dentro hubPromemoria, ogni minuto) ---------- */
+function hubAvvisiRichieste_() {
+  const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_r_t') || Date.now()) - 90000, ora = Date.now();
+  const nuove = fbCambiati_('richieste', dal);
+  pr.setProperty('hub_r_t', String(ora));
+  if (!nuove.length) return;
+  const c = CacheService.getScriptCache(), staff = hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; });
+  const ruolo = function (r) { return staff.filter(function (s) { return String(s.Ruolo).toLowerCase() === r; }).map(function (s) { return s.Nome; }); };
+  const tipo = { cambio: 'cambio turno', ferie: 'ferie', permesso: 'permesso', malattia: 'malattia' };
+  nuove.forEach(function (r) {
+    const k = 'hr_' + r.id + '_' + r.stato; if (c.get(k)) return; c.put(k, '1', 21600);
+    const chi = String(r.nome || '').split(' ')[0], quando = r.data || r.dal || '';
+    if (r.stato === 'attesa_sostituto') hubPush_(r.sostituto, 'Ti chiedono una sostituzione', chi + ' ti chiede di sostituirlo il ' + quando + ' (' + r.inizio + '–' + r.fine + '). Rispondi nell\'app.');
+    else if (r.stato === 'attesa_resp') ruolo('responsabile').forEach(function (n) { hubPush_(n, 'Richiesta da approvare', chi + ': ' + tipo[r.tipo] + ' ' + quando); });
+    else if (r.stato === 'attesa_titolare') ruolo('titolare').forEach(function (n) { hubPush_(n, 'Richiesta da confermare', chi + ': ' + tipo[r.tipo] + ' ' + quando); });
+    else if (r.stato === 'segnalata') ruolo('titolare').forEach(function (n) { hubPush_(n, 'Malattia segnalata', chi + ' è in malattia dal ' + quando + '.'); });
+    else if (r.stato === 'confermata' || r.stato === 'rifiutata') {
+      const t = r.stato === 'confermata' ? 'confermata' : 'rifiutata';
+      hubPush_(r.nome, 'Richiesta ' + t, 'La tua richiesta di ' + tipo[r.tipo] + ' del ' + quando + ' è stata ' + t + '.');
+      if (r.tipo === 'cambio' && r.stato === 'confermata') hubPush_(r.sostituto, 'Nuovo turno', 'Sostituisci ' + chi + ' il ' + quando + ' (' + r.inizio + '–' + r.fine + ').');
+    }
+  });
+}
+/** Ultimi 7 giorni del mese: avvisa chi ha ore da pareggiare con un collega (una volta al giorno, alle 11). */
+function hubBancaOre_() {
+  const now = new Date(), g = Number(Utilities.formatDate(now, 'Europe/Rome', 'd')), h = Utilities.formatDate(now, 'Europe/Rome', 'HH:mm');
+  const fine = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  if (g < fine - 6 || h !== '11:00') return;
+  const mese = Utilities.formatDate(now, 'Europe/Rome', 'yyyy-MM'), saldo = {};
+  Object.values(hubLista_('richieste')).forEach(function (r) {
+    if (r.tipo !== 'cambio' || r.stato !== 'confermata' || String(r.data).slice(0, 7) !== mese) return;
+    const k = [r.nome, r.sostituto].sort().join('|'), seg = r.nome < r.sostituto ? -1 : 1;
+    saldo[k] = (saldo[k] || 0) + seg * Number(r.ore || 0);
+  });
+  Object.keys(saldo).forEach(function (k) {
+    if (Math.abs(saldo[k]) < 0.01) return;
+    const p = k.split('|'), deve = saldo[k] < 0 ? p[0] : p[1], a = saldo[k] < 0 ? p[1] : p[0], ore = Math.abs(saldo[k]);
+    hubPush_(deve, 'Ore da restituire', 'Devi ancora ' + ore + ' h a ' + a.split(' ')[0] + ': pareggiale entro fine mese.');
+    hubPush_(a, 'Ore da recuperare', a.split(' ')[0] === '' ? '' : deve.split(' ')[0] + ' ti deve ancora ' + ore + ' h: pareggiate entro fine mese.');
+  });
+}

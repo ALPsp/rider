@@ -135,7 +135,28 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- TURNI -->
   <section class="view" id="v-turni">
     <div class="card"><h2>I tuoi prossimi turni</h2><div id="turniLista"></div></div>
-    <div class="card"><span class="lab">CAMBI TURNO, FERIE E MALATTIA</span><span class="s13 mut">In arrivo nella prossima versione.</span></div>
+    <div class="card hide" id="rDaRisp"><h2>Ti chiedono una sostituzione</h2><div id="rDaRispL"></div></div>
+    <div class="card">
+      <h2>Richieste</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
+        <button class="btn g" data-rt="cambio">Cambio turno</button><button class="btn g" data-rt="ferie">Ferie</button>
+        <button class="btn g" data-rt="permesso">Permesso a ore</button><button class="btn g" data-rt="malattia" style="color:var(--rosso)">Malattia</button>
+      </div>
+      <form id="rForm" class="hide" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px">
+        <b id="rTit"></b>
+        <label class="rf rf-cambio">Quale turno<select id="rTurno"></select></label>
+        <label class="rf rf-cambio">Chi ti sostituisce<select id="rSost"></select></label>
+        <div class="row rf rf-ferie rf-malattia"><label style="flex:1">Dal<input type="date" id="rDal"></label><label style="flex:1">Al<input type="date" id="rAl"></label></div>
+        <div class="row rf rf-permesso"><label style="flex:1">Giorno<input type="date" id="rGio"></label><label style="flex:1">Dalle<input type="time" id="rDalle"></label><label style="flex:1">Alle<input type="time" id="rAlle"></label></div>
+        <label class="rf rf-malattia">Foto certificato<input type="file" id="rFoto" accept="image/*" capture="environment"></label>
+        <label class="rf rf-malattia">o numero di protocollo<input id="rProt" maxlength="40"></label>
+        <label>Nota<input id="rNota" maxlength="140" placeholder="facoltativa"></label>
+        <div class="s13 b8 hide" id="rAvv" style="color:var(--rosso)"></div>
+        <div class="row"><button class="btn" style="flex:1" type="submit">Invia</button><button class="btn g" type="button" id="rAnn">Annulla</button></div>
+      </form>
+      <div id="rMie"></div>
+    </div>
+    <div class="card"><span class="lab">BANCA ORE COLLEGHI · QUESTO MESE</span><div id="banca" class="s13"></div></div>
   </section>
 
   <!-- BACHECA (staff) -->
@@ -146,6 +167,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- GESTIONE (titolari e responsabili) -->
   <section class="view" id="v-gestione">
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
+    <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
     <div class="card titolare-only">
       <div class="row sp"><h2>Orari settimanali</h2><span class="s12 mut">valgono ogni settimana</span></div>
@@ -157,7 +179,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     <div class="card titolare-only">
       <div class="row sp"><h2>Eccezioni</h2><span class="s12 mut">feste, chiusure, orari speciali</span></div>
       <div id="eLista"></div>
-      <div class="row"><label style="flex:1">Data<input type="date" id="eData"></label><label style="flex:1">Tipo<select id="eTipo"><option value="chiuso">Locale chiuso</option><option value="sost">Orario diverso</option><option value="agg">Turno in più</option><option value="rip">Riposo</option></select></label></div>
+      <div class="row"><label style="flex:1">Data<input type="date" id="eData"></label><label style="flex:1">Tipo<select id="eTipo"><option value="chiuso">Locale chiuso</option><option value="sost">Orario diverso</option><option value="agg">Turno in più</option><option value="rip">Riposo</option><option value="blocco">Ferie bloccate</option></select></label></div>
       <div class="row" id="eRiga"><label style="flex:1">Persona<select id="ePers"></select></label><label style="flex:1">Orario<input id="eOra" placeholder="18:00-20:00"></label></div>
       <button class="btn" id="eSalva">Aggiungi eccezione</button>
     </div>
@@ -216,7 +238,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   const toast = (t, err) => { const d = $('#toast'); d.textContent = t; d.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => d.className = '', 2800); };
   const show = id => ['boot', 'login', 'lock', 'app'].forEach(x => $('#' + x).classList.toggle('hide', x !== id));
 
-  let F = null, me = null, turni = {}, orari = {}, ecc = {}, timbr = [], mansioni = {}, spunte = {}, tutteSpunte = {}, tutteTimbr = [], selDay = null, stop = [];
+  let F = null, me = null, turni = {}, orari = {}, ecc = {}, rMie = {}, rSost = {}, rAp = {}, timbr = [], mansioni = {}, spunte = {}, tutteSpunte = {}, tutteTimbr = [], selDay = null, stop = [];
   const oggi = () => ymd(new Date());
   const fascia = () => (new Date().getHours() * 60 + new Date().getMinutes()) < 15 * 60 + 30 ? 'pranzo' : 'cena';
   const capo = () => me && (me.r === 'titolare' || me.r === 'responsabile');
@@ -295,6 +317,9 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     const { fs, db } = F, q = (c, ...w) => fs.query(fs.collection(db, c), ...w), on = (qq, cb) => stop.push(fs.onSnapshot(qq, cb, e => console.log(e)));
     if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); }); calcolaTurni(); renderOrariEd(); });
     else on(fs.doc(db, 'staffOrari', me.nome), d => { orari = d.exists() ? { [me.nome]: d.data() } : {}; calcolaTurni(); });
+    on(q('richieste', fs.where('nome', '==', me.nome)), s => { rMie = {}; s.forEach(d => { rMie[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
+    on(q('richieste', fs.where('sostituto', '==', me.nome)), s => { rSost = {}; s.forEach(d => { rSost[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
+    if (capo()) on(q('richieste', fs.where('stato', 'in', me.r === 'titolare' ? ['attesa_resp', 'attesa_titolare', 'segnalata'] : ['attesa_resp', 'attesa_titolare'])), s => { rAp = {}; s.forEach(d => { rAp[d.id] = Object.assign({ id: d.id }, d.data()); }); renderApprova(); });
     on(fs.collection(db, 'staffEccezioni'), s => { ecc = {}; s.forEach(d => { ecc[d.id] = d.data(); }); calcolaTurni(); renderEcc(); });
     on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
     on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); });
@@ -528,6 +553,114 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   $('#notBtn').onclick = $('#pNot').onclick = attivaNotifiche;
 
 
+
+  /* ---------- RICHIESTE: cambio turno, ferie, permesso a ore, malattia ---------- */
+  const STATI = { attesa_sostituto: 'In attesa del collega', attesa_resp: 'In attesa del responsabile', attesa_titolare: 'In attesa di conferma', confermata: 'Confermata', rifiutata: 'Rifiutata', annullata: 'Annullata', segnalata: 'Segnalata', vista: 'Vista da Andrea' };
+  const TIPI = { cambio: 'Cambio turno', ferie: 'Ferie', permesso: 'Permesso', malattia: 'Malattia' };
+  const ore = t => !t ? 0 : t.note ? t.note.split(' · ').reduce((a, p) => { const [x, y] = p.split('–'); return a + (hm2m(y) - hm2m(x)) / 60; }, 0) : (hm2m(t.fine) - hm2m(t.inizio)) / 60;
+  const hm2m = h => { const [a, b] = String(h).split(':'); return a * 60 + Number(b || 0); };
+  const dataIt = k => { const d = new Date(k + 'T12:00'); return GGL[d.getDay()].slice(0, 3) + ' ' + d.getDate() + ' ' + MESI[d.getMonth()].slice(0, 3); };
+  const giorniTra = (a, b) => { const out = [], d = new Date(a + 'T12:00'), f = new Date((b || a) + 'T12:00'); while (d <= f && out.length < 60) { out.push(ymd(d)); d.setDate(d.getDate() + 1); } return out; };
+  const descr = r => r.tipo === 'cambio' ? dataIt(r.data) + ' ' + r.inizio + '–' + r.fine + ' → ' + r.sostituto : r.tipo === 'permesso' ? dataIt(r.data) + ' dalle ' + r.dalle + ' alle ' + r.alle : dataIt(r.dal) + (r.al && r.al !== r.dal ? ' → ' + dataIt(r.al) : '');
+  let rTipo = null;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rt]'); if (!b) return;
+    rTipo = b.dataset.rt; $('#rForm').classList.remove('hide'); $('#rTit').textContent = TIPI[rTipo]; $('#rAvv').classList.add('hide');
+    $$('.rf').forEach(x => x.classList.toggle('hide', !x.classList.contains('rf-' + rTipo)));
+    if (rTipo === 'cambio') {
+      const lim = Date.now() + 24 * 3600e3, ks = Object.keys(turni).filter(k => new Date(k + 'T' + turni[k].inizio) > lim).sort();
+      $('#rTurno').innerHTML = ks.length ? ks.map(k => `<option value="${k}">${dataIt(k)} · ${turni[k].inizio}–${turni[k].fine}</option>`).join('') : '<option value="">Nessun turno tra più di 24 ore</option>';
+      $('#rSost').innerHTML = nomiStaff().filter(n => n !== me.nome).map(n => `<option>${esc(n)}</option>`).join('');
+    }
+    $('#rDal').value = $('#rAl').value = $('#rGio').value = oggi();
+  });
+  $('#rAnn').onclick = () => $('#rForm').classList.add('hide');
+  $('#rForm').onsubmit = async e => {
+    e.preventDefault(); const now = Date.now(), nota = $('#rNota').value.trim();
+    const d = { tipo: rTipo, nome: me.nome, ruolo: me.r, creata: now, agg: now, nota, storia: [me.nome.split(' ')[0] + ' ha chiesto · ' + hm(new Date())] };
+    if (rTipo === 'cambio') {
+      const k = $('#rTurno').value; if (!k) return toast('Nessun turno disponibile', 1);
+      const t = turni[k], h = (new Date(k + 'T' + t.inizio) - now) / 3600e3;
+      Object.assign(d, { data: k, inizio: t.inizio, fine: t.fine, ore: Math.round(ore(t) * 100) / 100, sostituto: $('#rSost').value, stato: 'attesa_sostituto' });
+      if (h < 48 && !confirm('Mancano meno di 48 ore al turno. Inviare comunque?')) return;
+    } else if (rTipo === 'ferie') {
+      const dal = $('#rDal').value, al = $('#rAl').value || dal; if (!dal || al < dal) return toast('Controlla le date', 1);
+      const bloc = giorniTra(dal, al).filter(k => (ecc[k] || {}).blocco); if (bloc.length) return toast('Ferie bloccate il ' + bloc.map(dataIt).join(', '), 1);
+      const anticipo = (new Date(dal + 'T00:00') - now) / 864e5;
+      if (anticipo < 30 && !confirm('Preavviso sotto i 30 giorni: serve la conferma di Andrea o di un responsabile. Inviare?')) return;
+      Object.assign(d, { dal, al, breve: anticipo < 30, stato: 'attesa_resp' });
+    } else if (rTipo === 'permesso') {
+      const g = $('#rGio').value, a = $('#rDalle').value, b = $('#rAlle').value; if (!g || !a || !b || b <= a) return toast('Controlla giorno e orari', 1);
+      Object.assign(d, { data: g, dalle: a, alle: b, stato: 'attesa_resp' });
+    } else {
+      const dal = $('#rDal').value, al = $('#rAl').value || dal, f = $('#rFoto').files[0], prot = $('#rProt').value.trim();
+      if (!f && !prot) return toast('Aggiungi la foto del certificato o il numero di protocollo', 1);
+      Object.assign(d, { dal, al, protocollo: prot, stato: 'segnalata' });
+      if (f) { try { d.img = await comprimi(f); } catch (x) {} }
+    }
+    try { await F.fs.addDoc(F.fs.collection(F.db, 'richieste'), d); $('#rForm').classList.add('hide'); $('#rNota').value = ''; toast(rTipo === 'malattia' ? 'Malattia segnalata ad Andrea e Meris' : 'Richiesta inviata'); }
+    catch (x) { toast('Non inviata: riprova', 1); }
+  };
+  async function comprimi(f) {
+    const img = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
+  async function cambiaStato(r, stato, testo) {
+    const storia = (r.storia || []).concat(me.nome.split(' ')[0] + ' ' + testo + ' · ' + hm(new Date()));
+    try {
+      if (stato === 'confermata' || stato === 'vista') await applica(r);
+      await F.fs.updateDoc(F.fs.doc(F.db, 'richieste', r.id), { stato, storia, agg: Date.now() });
+      toast(STATI[stato]);
+    } catch (x) { toast('Non riuscito: ' + x.message, 1); }
+  }
+  /** Conferma del titolare: aggiorna gli orari di quei giorni (eccezioni). */
+  async function applica(r) {
+    const metti = async (k, nome, val) => {
+      const e = Object.assign({}, ecc[k] || {}); let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
+      sp[nome] = val; await F.fs.setDoc(F.fs.doc(F.db, 'staffEccezioni', k), { chiuso: e.chiuso || '', blocco: e.blocco || '', speciali: JSON.stringify(sp) });
+      ecc[k] = Object.assign(e, { speciali: JSON.stringify(sp) });
+    };
+    if (r.tipo === 'cambio') { await metti(r.data, r.nome, ''); const t = turnoDi(r.sostituto, r.data); await metti(r.data, r.sostituto, (t ? '+' : '') + r.inizio + '-' + r.fine); }
+    if (r.tipo === 'ferie' || r.tipo === 'malattia') for (const k of giorniTra(r.dal, r.al)) await metti(k, r.nome, '');
+  }
+  function rigaR(r, bottoni) {
+    return `<div class="li" style="flex-direction:column;align-items:stretch;padding:8px 0;gap:4px"><div class="row sp"><b>${TIPI[r.tipo]}${r.nome !== me.nome ? ' · ' + esc(r.nome) : ''}</b><span class="s12 b8" style="color:${r.stato === 'confermata' ? '#4a4d00' : r.stato === 'rifiutata' ? 'var(--rosso)' : 'var(--muted)'}">${STATI[r.stato] || ''}</span></div>
+      <span class="s13">${esc(descr(r))}${r.ore ? ' · ' + r.ore + ' h' : ''}${r.breve ? ' · <b style="color:var(--rosso)">preavviso breve</b>' : ''}</span>${r.nota ? `<span class="s12 mut">${esc(r.nota)}</span>` : ''}${r.protocollo ? `<span class="s12">Protocollo: ${esc(r.protocollo)}</span>` : ''}${r.img && me.r === 'titolare' ? `<img src="${r.img}" alt="Certificato" style="max-width:100%;border-radius:12px">` : ''}${bottoni || ''}</div>`;
+  }
+  const btns = (id, a, b) => `<div class="row" style="gap:8px;margin-top:4px"><button class="btn g" style="flex:1;height:40px;font-size:14px" data-rno="${id}">${b || 'Rifiuta'}</button><button class="btn" style="flex:1;height:40px;font-size:14px" data-rsi="${id}">${a}</button></div>`;
+  function renderRichieste() {
+    const mie = Object.values(rMie).filter(r => r.creata > Date.now() - 45 * 864e5).sort((a, b) => b.creata - a.creata).slice(0, 8);
+    $('#rMie').innerHTML = mie.map(r => rigaR(r, ['attesa_sostituto', 'attesa_resp', 'attesa_titolare'].indexOf(r.stato) >= 0 ? `<button class="s12 b8" style="border:none;background:none;color:var(--muted);text-align:left;padding:0" data-rann="${r.id}">Annulla richiesta</button>` : '')).join('');
+    const da = Object.values(rSost).filter(r => r.stato === 'attesa_sostituto');
+    $('#rDaRisp').classList.toggle('hide', !da.length);
+    $('#rDaRispL').innerHTML = da.map(r => rigaR(r, btns(r.id, 'Accetto', 'Non posso'))).join('');
+    // banca ore del mese: cambi confermati tra colleghi
+    const mese = oggi().slice(0, 7), saldo = {};
+    Object.values(rMie).concat(Object.values(rSost)).forEach(r => {
+      if (r.tipo !== 'cambio' || r.stato !== 'confermata' || String(r.data).slice(0, 7) !== mese) return;
+      const altro = r.nome === me.nome ? r.sostituto : r.nome; saldo[altro] = (saldo[altro] || 0) + (r.nome === me.nome ? -r.ore : r.ore);
+    });
+    const v = Object.keys(saldo).filter(n => Math.abs(saldo[n]) > 0.01);
+    $('#banca').innerHTML = v.length ? v.map(n => saldo[n] < 0 ? `Devi <b>${-saldo[n]} h</b> a ${esc(n)}` : `${esc(n)} ti deve <b>${saldo[n]} h</b>`).join('<br>') + '<br><span class="s12 mut">Da pareggiare entro fine mese.</span>' : '<span class="mut">Tutto in pari.</span>';
+  }
+  function renderApprova() {
+    if (!capo()) return;
+    const l = Object.values(rAp).filter(r => me.r === 'titolare' || r.stato === 'attesa_resp').sort((a, b) => a.creata - b.creata);
+    $('#apN').textContent = l.length;
+    $('#apL').innerHTML = l.length ? l.map(r => rigaR(r, btns(r.id, r.tipo === 'malattia' ? 'Presa visione' : me.r === 'titolare' ? 'Conferma' : 'Approva'))).join('') : '<span class="s13 mut">Niente da approvare.</span>';
+  }
+  document.addEventListener('click', e => {
+    const si = e.target.closest('[data-rsi]'), no = e.target.closest('[data-rno]'), an = e.target.closest('[data-rann]');
+    const trova = id => rSost[id] || rAp[id] || rMie[id];
+    if (an) { const r = rMie[an.dataset.rann]; if (r && confirm('Annullare la richiesta?')) cambiaStato(r, 'annullata', 'ha annullato'); }
+    if (si) { const r = trova(si.dataset.rsi); if (!r) return;
+      if (r.stato === 'attesa_sostituto') cambiaStato(r, 'attesa_resp', 'ha accettato');
+      else if (me.r === 'titolare') cambiaStato(r, r.tipo === 'malattia' ? 'vista' : 'confermata', r.tipo === 'malattia' ? 'ha preso visione' : 'ha confermato');
+      else cambiaStato(r, 'attesa_titolare', 'ha approvato'); }
+    if (no) { const r = trova(no.dataset.rno); if (r && confirm('Rifiutare?')) cambiaStato(r, 'rifiutata', r.stato === 'attesa_sostituto' ? 'non può' : 'ha rifiutato'); }
+  });
+
   /* ---------- ORARI ED ECCEZIONI (titolari) ---------- */
   const nomiStaff = () => JSON.parse(localStorage.getItem('hub_nomi') || '[]');
   function renderOrariEd() {
@@ -553,22 +686,23 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (me.r !== 'titolare') return;
     const ks = Object.keys(ecc).filter(k => k >= oggi()).sort();
     $('#eLista').innerHTML = ks.length ? ks.map(k => { const e = ecc[k], d = new Date(k + 'T12:00'); let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
-      const txt = e.chiuso ? 'Locale chiuso' : Object.keys(sp).map(n => n.split(' ')[0] + ': ' + (sp[n] ? (sp[n].charAt(0) === '+' ? 'in più ' + sp[n].slice(1) : sp[n]) : 'riposo')).join(' · ');
+      const txt = (e.chiuso ? 'Locale chiuso' : '') + (e.blocco ? (e.chiuso ? ' · ' : '') + 'Ferie bloccate' : '') + (e.chiuso ? '' : (e.blocco && Object.keys(sp).length ? ' · ' : '')) + Object.keys(sp).map(n => n.split(' ')[0] + ': ' + (sp[n] ? (sp[n].charAt(0) === '+' ? 'in più ' + sp[n].slice(1) : sp[n]) : 'riposo')).join(' · ');
       return `<div class="li"><span><b>${GGL[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESI[d.getMonth()].slice(0, 3)}</b><br><span class="s12 mut">${esc(txt)}</span></span><button class="btn g" style="height:36px;font-size:13px" data-edel="${k}">Togli</button></div>`; }).join('') : '<span class="s13 mut">Nessuna eccezione in programma.</span>';
   }
-  $('#eTipo').onchange = () => $('#eRiga').classList.toggle('hide', $('#eTipo').value === 'chiuso');
+  $('#eTipo').onchange = () => $('#eRiga').classList.toggle('hide', ['chiuso', 'blocco'].indexOf($('#eTipo').value) >= 0);
   $('#eRiga').classList.add('hide');
   $('#eSalva').onclick = async () => {
     const k = $('#eData').value, tipo = $('#eTipo').value; if (!k) return toast('Scegli la data', 1);
     const e = Object.assign({}, ecc[k] || {}); let sp = {}; try { sp = e.speciali ? JSON.parse(e.speciali) : {}; } catch (x) {}
     if (tipo === 'chiuso') e.chiuso = 'si';
+    else if (tipo === 'blocco') e.blocco = 'si';
     else {
       const n = $('#ePers').value, v = $('#eOra').value.replace(/\s/g, '').replace(/–/g, '-');
       if (tipo !== 'rip' && !/^\d\d:\d\d-\d\d:\d\d(,\d\d:\d\d-\d\d:\d\d)*$/.test(v)) return toast('Orario come 18:00-20:00', 1);
       sp[n] = tipo === 'rip' ? '' : (tipo === 'agg' ? '+' : '') + v; e.chiuso = e.chiuso || '';
     }
     e.speciali = JSON.stringify(sp);
-    try { await F.fs.setDoc(F.fs.doc(F.db, 'staffEccezioni', k), { chiuso: e.chiuso || '', speciali: e.speciali }); toast('Eccezione salvata'); $('#eOra').value = ''; } catch (x) { toast('Non salvata', 1); }
+    try { await F.fs.setDoc(F.fs.doc(F.db, 'staffEccezioni', k), { chiuso: e.chiuso || '', blocco: e.blocco || '', speciali: e.speciali }); toast('Eccezione salvata'); $('#eOra').value = ''; } catch (x) { toast('Non salvata', 1); }
   };
   $('#eLista').onclick = async ev => { const b = ev.target.closest('[data-edel]'); if (!b || !confirm('Togliere questa eccezione?')) return; await F.fs.deleteDoc(F.fs.doc(F.db, 'staffEccezioni', b.dataset.edel)); toast('Tolta'); };
 
