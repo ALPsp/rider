@@ -805,5 +805,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 if (NOME) avvia(); else login();
 })();
 </script>
+<script>/* ritorno all'hub per chi entra dall'app unica ALP HUB */
+try { if (localStorage.getItem('hub_me')) { const a = document.createElement('a'); a.href = '../hub/'; a.textContent = '‹ HUB'; a.setAttribute('aria-label', 'Torna all\'hub');
+  a.style.cssText = 'position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;background:#1f1a17;color:#fff;font:800 13px system-ui;padding:10px 14px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.2)';
+  document.body.appendChild(a); } } catch (e) {}</script>
 </body>
 </html>

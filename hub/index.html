@@ -107,6 +107,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   <!-- OGGI -->
   <section class="view on" id="v-oggi">
+    <a href="../rider/" class="card hide" id="consegneBtn" style="background:var(--lime);flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h6l3-7h3M9 7h4l2 3"/></svg><span style="flex:1;font-size:17px;font-weight:800">Consegne</span><span class="s13 b8">Apri ›</span></a>
     <div class="card hide" id="notBanner" style="background:var(--ink);color:#fff;flex-direction:row;align-items:center;gap:12px"><span style="flex:1;font-size:14px;font-weight:700">Attiva le notifiche per i promemoria di timbratura</span><button class="btn" style="height:40px;font-size:14px;background:var(--lime);color:var(--ink)" id="notBtn">Attiva</button></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:12px">
       <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
@@ -283,7 +284,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   function entra() {
     if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
-    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche();
+    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider');
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { if (F) salvaToken().then(statoNotifiche, () => {}); }, 3000);
   }
 
@@ -303,7 +304,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
     pins();
     if (pin.length === 4) {
-      try { toast('Controllo…'); const r = await api('hubAccedi', [nomeSel, pin]); me = { nome: r.nome, r: r.ruolo }; localStorage.setItem('hub_me', JSON.stringify(me)); sessionStorage.setItem('hub_ok', '1'); toast('Benvenuto ' + r.nome.split(' ')[0]); entra(); }
+      try { toast('Controllo…'); const r = await api('hubAccedi', [nomeSel, pin]); me = { nome: r.nome, r: r.ruolo }; if (r.rider) localStorage.setItem('rider_nome', r.rider); localStorage.setItem('hub_me', JSON.stringify(me)); sessionStorage.setItem('hub_ok', '1'); toast('Benvenuto ' + r.nome.split(' ')[0]); entra(); }
       catch (err) { toast(err.message, 1); pin = ''; pins(); }
     }
   };
@@ -512,6 +513,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#tbL').textContent = tipo === 'entrata' ? 'Entrata ' + hm(new Date(now)) : 'Uscita ' + hm(new Date(now));
     $('#tbH').textContent = tipo === 'entrata' ? 'Buon lavoro!' : 'A presto!';
     toast(tipo === 'entrata' ? 'Entrata registrata alle ' + hm(new Date(now)) : 'Uscita registrata alle ' + hm(new Date(now)));
+    if (me.r === 'rider' && localStorage.getItem('rider_nome')) setTimeout(() => { location.href = '../rider/'; }, 1800);   // prima timbra, poi va avanti: foto del cruscotto
     setTimeout(() => { arc.style.strokeDashoffset = C; renderTurno(); }, 2500);
   }
 

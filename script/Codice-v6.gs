@@ -1008,7 +1008,7 @@ function fbDopo_(e, out) {
     if (q.u && /^[A-Za-z0-9]{10,64}$/.test(q.u)) {
       if (q.fn === 'riderStato') fbScrivi_('accessi/' + q.u, { ruolo: 'rider', nome: r.nome });
       if (q.fn === 'hubDati') fbScrivi_('accessi/' + q.u, { ruolo: 'hub', nome: r.chi });
-      if (q.fn === 'hubAccedi') fbScrivi_('staffAccessi/' + q.u, { nome: r.nome, r: r.ruolo });
+      if (q.fn === 'hubAccedi') { fbScrivi_('staffAccessi/' + q.u, { nome: r.nome, r: r.ruolo }); if (r.rider) fbScrivi_('accessi/' + q.u, { ruolo: 'rider', nome: r.rider }); }
     }
     if (FB_STATO[q.fn] && r.nome) {
       fbScrivi_('stato/' + r.nome, { json: JSON.stringify(r) });

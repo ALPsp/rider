@@ -519,7 +519,13 @@ function hubAccedi(nome, pin) {
     return String(x.Nome).trim().toLowerCase() === n && String(x.PIN) === String(pin) && String(x.Attivo).toUpperCase() !== 'NO';
   })[0];
   if (!r) { Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
-  return { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
+  const out = { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
+  if (out.ruolo === 'rider') {   // stesso accesso anche per l'app rider: nome come nella scheda Rider (es. "Duca", "Claudio")
+    const parti = String(r.Nome).toLowerCase().split(/\s+/);
+    const x = piccola_('Rider').filter(function (z) { return String(z.Attivo).toUpperCase() !== 'NO' && parti.indexOf(String(z.Nome).trim().toLowerCase()) >= 0; })[0];
+    if (x) out.rider = x.Nome;
+  }
+  return out;
 }
 
 /* ---------- lettura orari ed eccezioni da Firebase ---------- */
