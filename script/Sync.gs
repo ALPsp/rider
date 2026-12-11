@@ -514,11 +514,13 @@ function hubNomi() {
 }
 /** Nome + PIN → abilita questo telefono (fbDopo_ scrive staffAccessi/<id del telefono>). */
 function hubAccedi(nome, pin) {
-  const n = String(nome || '').trim().toLowerCase();
+  const n = String(nome || '').trim().toLowerCase(), c = CacheService.getScriptCache(), kb = 'hf_' + Utilities.base64EncodeWebSafe(n).slice(0, 100);
+  if (Number(c.get(kb) || 0) >= 5) { Utilities.sleep(800); throw new Error('Troppi PIN sbagliati: riprova tra 15 minuti o chiedi ad Andrea'); }
   const r = hubRighe_('Staff').filter(function (x) {
     return String(x.Nome).trim().toLowerCase() === n && String(x.PIN) === String(pin) && String(x.Attivo).toUpperCase() !== 'NO';
   })[0];
-  if (!r) { Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
+  if (!r) { c.put(kb, String(Number(c.get(kb) || 0) + 1), 900); Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
+  c.remove(kb);
   const out = { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
   if (out.ruolo === 'rider') {   // stesso accesso anche per l'app rider: nome come nella scheda Rider (es. "Duca", "Claudio")
     const parti = String(r.Nome).toLowerCase().split(/\s+/);
@@ -569,6 +571,7 @@ function hubOrario() {
     fbCambiati_('spunte', dal).forEach(function (s) { hubSalva_('Spunte', s.id, { Data: s.data, Nome: s.nome, Mansione: s.titolo || s.mid, Quando: dt_(s.ms) }); });
     hubArchiviaFoto_();
     hubCopiaOrari_();
+    hubRevoca_();
     pr.setProperty('hub_t', String(ora));
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
@@ -729,4 +732,35 @@ function hubAvvisiMessaggi_() {
       if (n !== m.autore) hubPush_(n, (m.importante ? 'AVVISO IMPORTANTE · ' : '') + nomeG[m.gruppo], chi + ': ' + testo);
     });
   });
+}
+
+/* ---------- sicurezza: accessi revocati e backup notturno ---------- */
+/** Chi è disattivato (Attivo = NO) o tolto dalla scheda Staff perde subito l'accesso su tutti i telefoni. */
+function hubRevoca_() {
+  const attivi = {}; hubRighe_('Staff').forEach(function (r) { if (String(r.Attivo).toUpperCase() !== 'NO') attivi[r.Nome] = String(r.Ruolo).toLowerCase(); });
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, acc = hubLista_('staffAccessi');
+  Object.keys(acc).forEach(function (uid) {
+    const a = acc[uid], ok = attivi[a.nome];
+    if (!ok) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/staffAccessi/' + uid, { method: 'delete', headers: h, muteHttpExceptions: true });
+    else if (ok !== a.r) fbScrivi_('staffAccessi/' + uid, { nome: a.nome, r: ok });   // ruolo cambiato nella scheda Staff
+  });
+}
+/** Ogni notte alle 3: copia di sicurezza dei dati dell'hub su Drive (cartella "ALP HUB – Backup", ultimi 30 giorni). */
+function hubBackup() {
+  const pr = PropertiesService.getScriptProperties();
+  let cart = null; try { cart = DriveApp.getFolderById(pr.getProperty('hub_backup')); } catch (e) {}
+  if (!cart) { cart = DriveApp.createFolder('ALP HUB – Backup'); pr.setProperty('hub_backup', cart.getId()); }
+  const dati = {};
+  ['staffOrari', 'staffEccezioni', 'mansioni', 'richieste', 'messaggi', 'verifiche', 'timbrature', 'spunte'].forEach(function (c) { dati[c] = hubLista_(c); });
+  Object.keys(dati.richieste).forEach(function (k) { delete dati.richieste[k].img; });   // niente certificati nel backup
+  cart.createFile('backup-hub-' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd') + '.json', JSON.stringify(dati), 'application/json');
+  const f = cart.getFiles(), tutti = []; while (f.hasNext()) tutti.push(f.next());
+  tutti.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(30).forEach(function (x) { x.setTrashed(true); });
+}
+/** Da eseguire UNA volta dall'editor: trigger del backup notturno. */
+function installaBackup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hubBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('hubBackup').timeBased().everyDays(1).atHour(3).inTimezone('Europe/Rome').create();
+  hubBackup();
+  console.log('Backup notturno attivo ✓');
 }
