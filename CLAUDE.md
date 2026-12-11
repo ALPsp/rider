@@ -55,6 +55,6 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 ## ALP HUB (app unica staff) — cartella `hub/`
 - Indirizzo: https://alpsp.github.io/rider/hub/ · stessa Firebase e stesso script dell'app rider.
 - Accesso: nome + PIN (scheda Foglio `Staff`), lo script scrive `staffAccessi/<uid>` (nome, r = titolare|responsabile|cassiere|rider).
-- Firebase: `staffTurni` (dallo script, da scheda `Turni staff` ← Fluida), `timbrature`, `mansioni` (le scrive il titolare dall'app), `spunte`, `fotoMansioni` (→ Drive "ALP HUB – Foto mansioni").
-- Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
+- Firebase: `staffTurni` (dallo script: scheda `Orari settimanali` → `Turni staff`, ogni mattina alle 6; Fluida NON si usa più), `timbrature`, `mansioni` (le scrive il titolare dall'app), `spunte`, `fotoMansioni` (→ Drive "ALP HUB – Foto mansioni").
+- Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub`, `installaHub2`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min, `hubPromemoria` ogni minuto, `hubSettimana` alle 6). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
 - Regole timbratura: raggio GPS 50 m, tieni premuto 4 s, posizione letta solo al momento della timbratura. Cache: alza `hub/sw.js` hub-vN a ogni modifica.

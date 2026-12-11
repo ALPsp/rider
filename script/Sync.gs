@@ -377,7 +377,7 @@ function fbEnc_(v) {
 
 /* ================= ALP HUB · app unica dello staff =================
    Le pagine (…/rider/hub/) scrivono su Firebase: timbrature, spunte delle mansioni, foto.
-   Qui: accesso con nome + PIN (scheda Staff), turni pubblicati da "Turni staff", copia nel Foglio, foto su Drive. */
+   Qui: accesso con nome + PIN (scheda Staff), turni da "Orari settimanali" → "Turni staff", copia nel Foglio, foto su Drive. */
 const HUB_STAFF = [['Andrea Colnago', 'titolare'], ['Meris Bertuletti', 'titolare'], ['Marco Anselmi', 'responsabile'],
   ['Michela Anselmi', 'responsabile'], ['Mattia Ghilardi', 'responsabile'], ['Antonello La Torre', 'responsabile'],
   ['Camilla Bonfanti', 'cassiere'], ['Sofia Brena', 'cassiere'], ['Lorenzo Finazzi', 'cassiere'],
@@ -479,19 +479,18 @@ function hubArchiviaFoto_() {
   });
 }
 
-/* ---------- ALP HUB · promemoria (notifiche push) e turni automatici da Fluida ---------- */
+/* ---------- ALP HUB · promemoria (notifiche push) e turni dagli orari settimanali ---------- */
 const HUB_LINK = 'https://alpsp.github.io/rider/hub/';
 
-/** Da eseguire UNA volta dall'editor dopo installaHub: trigger promemoria (ogni minuto) e Fluida (ogni mattina alle 6). */
+/** Da eseguire UNA volta dall'editor dopo installaHub: trigger promemoria (ogni minuto) e turni (ogni mattina alle 6). */
 function installaHub2() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (['hubPromemoria', 'hubFluida'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+    if (['hubPromemoria', 'hubFluida', 'hubSettimana'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('hubPromemoria').timeBased().everyMinutes(1).create();
-  ScriptApp.newTrigger('hubFluida').timeBased().everyDays(1).atHour(6).nearMinute(5).inTimezone('Europe/Rome').create();
-  const pr = PropertiesService.getScriptProperties();
-  if (pr.getProperty('FLUIDA_KEY')) hubFluida(); else console.log('Manca FLUIDA_KEY nelle proprietà dello script: turni Fluida non attivi');
-  console.log('Promemoria attivi ✓');
+  ScriptApp.newTrigger('hubSettimana').timeBased().everyDays(1).atHour(6).nearMinute(5).inTimezone('Europe/Rome').create();
+  hubSettimana();
+  console.log('Promemoria e turni attivi ✓');
 }
 
 const hhmm_ = function (hhmm) { const p = String(hhmm || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); };
@@ -559,51 +558,57 @@ function hubPush_(nome, titolo, testo) {
 /** Prova dall'editor: manda una notifica ad Andrea. */
 function provaNotifica() { console.log('Inviata: ' + hubPush_('Andrea Colnago', 'ALP HUB', 'Le notifiche funzionano ✓')); }
 
-/** Ogni mattina: legge da Fluida i turni previsti (oggi + 21 giorni) e aggiorna "Turni staff" e l'app.
-    Chiave e azienda nelle proprietà dello script: FLUIDA_KEY, FLUIDA_COMPANY_ID. Giorni di chiusura: HUB_CHIUSO (es. 2026-12-25,2027-01-06). */
-function hubFluida() {
-  const pr = PropertiesService.getScriptProperties(), key = pr.getProperty('FLUIDA_KEY'), az = pr.getProperty('FLUIDA_COMPANY_ID');
-  if (!key || !az) { console.log('Fluida: mancano FLUIDA_KEY / FLUIDA_COMPANY_ID'); return; }
-  const chiuso = String(pr.getProperty('HUB_CHIUSO') || '2026-12-25').split(',').map(function (s) { return s.trim(); });
-  const get = function (p) {
-    const r = UrlFetchApp.fetch('https://api.fluida.io' + p, { headers: { 'x-fluida-app-uuid': key, Accept: 'application/json' }, muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) throw new Error('Fluida ' + r.getResponseCode());
-    return JSON.parse(r.getContentText());
-  };
-  const oggi = data_(), fine = data_(new Date(Date.now() + 21 * 864e5));
-  const norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(String).sort().join(' '); };
-  const staff = {}; righe_('Staff').forEach(function (r) { staff[norm(r.Nome)] = r.Nome; });
-  const utenti = {}; (get('/api/v1/users/by_company/' + az).data || []).forEach(function (u) {
-    utenti[u.id] = staff[norm(u.firstname + ' ' + u.lastname)] || (u.firstname + ' ' + u.lastname).replace(/\w\S*/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); });
-  });
-  const cal = get('/api/v1/calendar/company/' + az + '?start_date=' + oggi + '&end_date=' + fine).data || [];
-  const nuove = [];
-  cal.forEach(function (x) {
-    if (chiuso.indexOf(x.day) >= 0) return;
-    let pezzi = [];
-    (x.flexible_schedule || []).forEach(function (s) {
-      if (s.type_name !== 'work' && s.presence !== true) return;
-      const m = String(s.shift_name || '').match(/\d\d:\d\d\s*>\s*\d\d:\d\d/g) || [];
-      m.forEach(function (p) { const q = p.split('>'); pezzi.push([q[0].trim(), q[1].trim()]); });
+/** Orari settimanali fissi (dai PDF "ORARI INVERNALI" casse e rider). Si cambiano nella scheda "Orari settimanali". */
+const HUB_ORARI = [
+  ['Camilla Bonfanti', 'MAR', '17:00', '22:00'], ['Camilla Bonfanti', 'VEN', '17:00', '22:30'], ['Camilla Bonfanti', 'SAB', '17:00', '22:30'], ['Camilla Bonfanti', 'DOM', '17:30', '20:30'],
+  ['Lorenzo Finazzi', 'GIO', '17:00', '22:00'], ['Lorenzo Finazzi', 'VEN', '18:00', '20:00'], ['Lorenzo Finazzi', 'SAB', '11:30', '14:30'], ['Lorenzo Finazzi', 'DOM', '17:00', '22:00'],
+  ['Sofia Brena', 'LUN', '17:00', '22:00'], ['Sofia Brena', 'MER', '17:00', '22:00'], ['Sofia Brena', 'SAB', '17:30', '21:00'],
+  ['Claudio Verri', 'LUN', '17:00', '22:00'], ['Claudio Verri', 'SAB', '18:15', '22:15'], ['Claudio Verri', 'DOM', '18:00', '20:30'],
+  ['Alex Camozzi', 'LUN', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '11:30', '14:30'], ['Alex Camozzi', 'MAR', '17:30', '22:00'], ['Alex Camozzi', 'MER', '11:30', '14:30'],
+  ['Alex Camozzi', 'GIO', '11:30', '14:30'], ['Alex Camozzi', 'VEN', '11:30', '14:30'], ['Alex Camozzi', 'DOM', '17:30', '21:30'],
+  ['Simone Ferrari', 'MER', '17:30', '22:00'], ['Simone Ferrari', 'SAB', '18:00', '22:00'], ['Simone Ferrari', 'DOM', '18:30', '22:00'],
+  ['Niccolò Duca', 'GIO', '18:00', '21:00'], ['Niccolò Duca', 'VEN', '18:30', '21:30'], ['Niccolò Duca', 'SAB', '18:00', '22:30'], ['Niccolò Duca', 'DOM', '18:00', '22:00'],
+  ['Filippo Bosisio', 'GIO', '17:30', '22:00'], ['Filippo Bosisio', 'VEN', '17:30', '22:00'], ['Filippo Bosisio', 'SAB', '18:30', '21:30'], ['Filippo Bosisio', 'DOM', '18:30', '21:30'],
+  ['Daniel Terzi', 'SAB', '18:30', '22:00'], ['Daniel Terzi', 'DOM', '18:00', '21:30']];
+const HUB_GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
+
+/** Ogni mattina: crea i turni dei prossimi 21 giorni dalla scheda "Orari settimanali" (niente Fluida).
+    Giorni di chiusura: proprietà dello script HUB_CHIUSO (es. 2026-12-25,2027-01-06). */
+function hubSettimana() {
+  const ss = ss_();
+  let os = ss.getSheetByName('Orari settimanali');
+  if (!os) {
+    os = ss.insertSheet('Orari settimanali'); os.appendRow(['Nome', 'Giorno', 'Inizio', 'Fine']);
+    os.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#eef0b3'); os.setFrozenRows(1);
+    os.getRange(2, 1, HUB_ORARI.length, 4).setNumberFormat('@').setValues(HUB_ORARI);
+  }
+  const t = (x) => x instanceof Date ? ora_(x) : String(x || '').trim();
+  const orari = os.getDataRange().getValues().slice(1).filter(function (r) { return r[0] && r[1]; })
+    .map(function (r) { return { n: String(r[0]).trim(), g: String(r[1]).trim().toUpperCase().slice(0, 3), i: t(r[2]), f: t(r[3]) }; });
+  const chiuso = String(PropertiesService.getScriptProperties().getProperty('HUB_CHIUSO') || '2026-12-25').split(',').map(function (s) { return s.trim(); });
+  const oggi = data_(), nuove = [];
+  for (let k = 0; k <= 21; k++) {
+    const d = new Date(Date.now() + k * 864e5), giorno = data_(d), gg = HUB_GG[Number(Utilities.formatDate(d, 'Europe/Rome', 'u')) % 7];
+    if (chiuso.indexOf(giorno) >= 0) continue;
+    const per = {};
+    orari.filter(function (o) { return o.g === gg; }).forEach(function (o) { (per[o.n] = per[o.n] || []).push([o.i, o.f]); });
+    Object.keys(per).forEach(function (n) {
+      const p = per[n].sort();
+      nuove.push([n, giorno, "'" + p[0][0], "'" + p[p.length - 1][1], p.length > 1 ? p.map(function (x) { return x[0] + '–' + x[1]; }).join(' · ') : '']);
     });
-    if (!pezzi.length) return;
-    pezzi.sort();
-    nuove.push([utenti[x.user_id] || '?', x.day, "'" + pezzi[0][0], "'" + pezzi[pezzi.length - 1][1],
-      pezzi.length > 1 ? pezzi.map(function (p) { return p[0] + '–' + p[1]; }).join(' · ') : '']);
-  });
-  // riscrive la scheda: tiene il passato, sostituisce da oggi in poi
+  }
   const sh = sh_('Turni staff'), v = sh.getDataRange().getValues(), h = v.shift();
   const tenere = v.filter(function (r) { const d = r[1] instanceof Date ? data_(r[1]) : String(r[1]).slice(0, 10); return d && d < oggi; });
-  sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), h.length).clearContent();
-  const tutte = tenere.concat(nuove.sort(function (a, b) { return (a[1] + a[0]).localeCompare(b[1] + b[0]); }));
-  if (tutte.length) sh.getRange(2, 1, tutte.length, 5).setValues(tutte.map(function (r) { return r.slice(0, 5); }));
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, h.length).clearContent();
+  const tutte = tenere.concat(nuove).map(function (r) { return r.slice(0, 5); });
+  if (tutte.length) sh.getRange(2, 1, tutte.length, 5).setValues(tutte);
   delete LETTE_['Turni staff'];
   CacheService.getScriptCache().remove('hp_t_' + oggi);
   hubPulisciTurni_(nuove);
   hubPubblicaTurni_();
-  console.log('Fluida: ' + nuove.length + ' turni dal ' + oggi + ' al ' + fine);
+  console.log('Turni dagli orari settimanali: ' + nuove.length);
 }
-/** Toglie dall'app i turni non più previsti (cancellati su Fluida o passati da oltre 7 giorni). */
+/** Toglie dall'app i turni non più previsti (tolti dagli orari o passati da oltre 7 giorni). */
 function hubPulisciTurni_(nuove) {
   const ok = {}; nuove.forEach(function (r) { ok[r[0] + '__' + r[1]] = 1; });
   const oggi = data_(), vecchio = data_(new Date(Date.now() - 7 * 864e5)), h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };

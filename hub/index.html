@@ -350,7 +350,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   }
   function renderTurniLista() {
     const ks = Object.keys(turni).filter(k => k >= oggi()).sort().slice(0, 14);
-    $('#turniLista').innerHTML = ks.length ? ks.map(k => { const d = new Date(k + 'T12:00'), t = turni[k]; return `<div class="li"><span class="b8 s13" style="width:64px">${GGL[d.getDay()].slice(0, 3)} ${d.getDate()}</span><span style="flex:1;font-weight:700">${esc(t.inizio)} – ${esc(t.fine)}</span><span class="s12 mut">${esc(t.note || '')}</span></div>`; }).join('') : '<span class="s13 mut">I turni arrivano da Fluida: appena caricati li vedi qui.</span>';
+    $('#turniLista').innerHTML = ks.length ? ks.map(k => { const d = new Date(k + 'T12:00'), t = turni[k]; return `<div class="li"><span class="b8 s13" style="width:64px">${GGL[d.getDay()].slice(0, 3)} ${d.getDate()}</span><span style="flex:1;font-weight:700">${esc(t.inizio)} – ${esc(t.fine)}</span><span class="s12 mut">${esc(t.note || '')}</span></div>`; }).join('') : '<span class="s13 mut">Nessun turno in programma nei prossimi giorni.</span>';
   }
 
   /* ---------- SPUNTA MANSIONI ---------- */
