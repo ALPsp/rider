@@ -84,5 +84,34 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['lat', 'lng', 'acc', 'ora', 'giro', 'dir'])
         && request.resource.data.lat is number && request.resource.data.lng is number;
     }
+    // ===== ALP HUB (staff): staffAccessi lo scrive solo lo script Google dopo nome + PIN =====
+    function sa() { return get(/databases/$(db)/documents/staffAccessi/$(request.auth.uid)).data; }
+    function staff() { return request.auth != null && exists(/databases/$(db)/documents/staffAccessi/$(request.auth.uid)); }
+    function chi() { return sa().nome; }
+    function titolare() { return staff() && sa().r == 'titolare'; }
+    function capo() { return staff() && (sa().r == 'titolare' || sa().r == 'responsabile'); }
+
+    match /staffAccessi/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+    match /staffTurni/{id} { allow read: if staff() && (capo() || resource.data.nome == chi()); }
+    match /timbrature/{id} {
+      allow read: if staff() && (capo() || resource.data.nome == chi());
+      allow create: if staff() && request.resource.data.nome == chi()
+        && request.resource.data.tipo in ['entrata', 'uscita']
+        && request.resource.data.keys().hasOnly(['nome', 'r', 'tipo', 'quando', 'ms', 'agg', 'data', 'lat', 'lng', 'acc', 'dist', 'off'])
+        && request.resource.data.quando == request.time;
+    }
+    match /mansioni/{id} {
+      allow read: if staff();
+      allow write: if titolare();
+    }
+    match /spunte/{id} {
+      allow read: if staff() && (capo() || resource.data.nome == chi());
+      allow create: if staff() && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
+      allow delete: if staff() && (titolare() || resource.data.nome == chi());
+    }
+    match /fotoMansioni/{id} {
+      allow create: if staff() && request.resource.data.nome == chi() && request.resource.data.img is string
+        && request.resource.data.img.size() < 900000;
+    }
   }
 }

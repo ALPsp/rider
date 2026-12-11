@@ -374,3 +374,107 @@ function fbEnc_(v) {
   if (Array.isArray(v)) return { arrayValue: { values: v.map(fbEnc_) } };
   const f = {}; Object.keys(v).forEach(function (k) { f[k] = fbEnc_(v[k]); }); return { mapValue: { fields: f } };
 }
+
+/* ================= ALP HUB · app unica dello staff =================
+   Le pagine (…/rider/hub/) scrivono su Firebase: timbrature, spunte delle mansioni, foto.
+   Qui: accesso con nome + PIN (scheda Staff), turni pubblicati da "Turni staff", copia nel Foglio, foto su Drive. */
+const HUB_STAFF = [['Andrea Colnago', 'titolare'], ['Meris Bertuletti', 'titolare'], ['Marco Anselmi', 'responsabile'],
+  ['Michela Anselmi', 'responsabile'], ['Mattia Ghilardi', 'responsabile'], ['Antonello La Torre', 'responsabile'],
+  ['Camilla Bonfanti', 'cassiere'], ['Sofia Brena', 'cassiere'], ['Lorenzo Finazzi', 'cassiere'],
+  ['Filippo Bosisio', 'rider'], ['Alex Camozzi', 'rider'], ['Niccolò Duca', 'rider'], ['Simone Ferrari', 'rider'],
+  ['Daniel Terzi', 'rider'], ['Claudio Verri', 'rider']];
+const HUB_SCHEDE = {
+  'Staff': ['Nome', 'Ruolo', 'PIN', 'Attivo'],
+  'Turni staff': ['Nome', 'Data', 'Inizio', 'Fine', 'Note'],
+  'Timbrature': ['ID', 'Nome', 'Tipo', 'Quando', 'Lat', 'Lng', 'Distanza (m)', 'Precisione (m)', 'Offline'],
+  'Spunte': ['ID', 'Data', 'Nome', 'Mansione', 'Quando', 'Foto']
+};
+
+/** Da eseguire UNA volta dall'editor: crea le schede, i PIN dello staff e il trigger ogni 15 minuti. */
+function installaHub() {
+  const ss = ss_();
+  Object.keys(HUB_SCHEDE).forEach(function (n) {
+    if (!ss.getSheetByName(n)) {
+      const sh = ss.insertSheet(n); sh.appendRow(HUB_SCHEDE[n]);
+      sh.getRange(1, 1, 1, HUB_SCHEDE[n].length).setFontWeight('bold').setBackground('#eef0b3'); sh.setFrozenRows(1);
+    }
+  });
+  const st = ss.getSheetByName('Staff');
+  if (st.getLastRow() === 1) {
+    const usati = {};
+    HUB_STAFF.forEach(function (s) { let p; do { p = pin_(); } while (usati[p]); usati[p] = 1; st.appendRow([s[0], s[1], p, 'SI']); });
+  }
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hubOrario') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('hubOrario').timeBased().everyMinutes(15).create();
+  hubOrario();
+  console.log('ALP HUB attivo ✓');
+}
+
+/** Elenco dei nomi per la schermata di accesso (niente PIN). */
+function hubNomi() {
+  return piccola_('Staff').filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; }).map(function (r) { return r.Nome; });
+}
+/** Nome + PIN → abilita questo telefono (fbDopo_ scrive staffAccessi/<id del telefono>). */
+function hubAccedi(nome, pin) {
+  const n = String(nome || '').trim().toLowerCase();
+  const r = righe_('Staff').filter(function (x) {
+    return String(x.Nome).trim().toLowerCase() === n && String(x.PIN) === String(pin) && String(x.Attivo).toUpperCase() !== 'NO';
+  })[0];
+  if (!r) { Utilities.sleep(800); throw new Error('Nome o PIN non validi'); }
+  return { nome: r.Nome, ruolo: String(r.Ruolo || 'cassiere').toLowerCase() };
+}
+
+/** Ogni 15 minuti: pubblica i turni dei prossimi 21 giorni, copia timbrature e spunte nel Foglio, archivia le foto. */
+function hubOrario() {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
+  try {
+    const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_t') || 0) - 120000, ora = Date.now();
+    hubPubblicaTurni_();
+    fbCambiati_('timbrature', dal).forEach(function (t) {
+      salvaRiga_('Timbrature', t.id, { Nome: t.nome, Tipo: t.tipo, Quando: dt_(t.ms), Lat: t.lat, Lng: t.lng,
+        'Distanza (m)': t.dist, 'Precisione (m)': t.acc, Offline: t.off ? 'SI' : '' });
+    });
+    fbCambiati_('spunte', dal).forEach(function (s) {
+      salvaRiga_('Spunte', s.id, { Data: s.data, Nome: s.nome, Mansione: s.titolo || s.mid, Quando: dt_(s.ms) });
+    });
+    hubArchiviaFoto_();
+    pr.setProperty('hub_t', String(ora));
+  } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
+  finally { lock.releaseLock(); }
+}
+function hubPubblicaTurni_() {
+  const oggi = data_(), fine = data_(new Date(Date.now() + 21 * 864e5)), c = CacheService.getScriptCache();
+  righe_('Turni staff').forEach(function (r) {
+    if (!r.Nome || !r.Data) return;
+    const d = r.Data instanceof Date ? data_(r.Data) : String(r.Data).slice(0, 10);
+    if (d < oggi || d > fine) return;
+    const v = { nome: String(r.Nome), data: d, inizio: r.Inizio instanceof Date ? ora_(r.Inizio) : String(r.Inizio || ''),
+      fine: r.Fine instanceof Date ? ora_(r.Fine) : String(r.Fine || ''), note: String(r.Note || '') };
+    const id = v.nome + '__' + d, k = 'ht_' + Utilities.base64EncodeWebSafe(id).slice(0, 200), s = JSON.stringify(v);
+    if (c.get(k) === s) return; // già pubblicato uguale
+    fbScrivi_('staffTurni/' + id, v); c.put(k, s, 21600);
+  });
+}
+function hubArchiviaFoto_() {
+  const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/';
+  const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const r = UrlFetchApp.fetch(base + 'fotoMansioni?pageSize=15', { headers: h, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) return;
+  const docs = JSON.parse(r.getContentText()).documents || [];
+  if (!docs.length) return;
+  const pr = PropertiesService.getScriptProperties();
+  let rad = null; try { rad = DriveApp.getFolderById(pr.getProperty('hub_foto')); } catch (e) {}
+  if (!rad) { rad = DriveApp.createFolder('ALP HUB – Foto mansioni'); pr.setProperty('hub_foto', rad.getId()); }
+  docs.forEach(function (d) {
+    try {
+      const f = {}; Object.keys(d.fields || {}).forEach(function (k) { f[k] = fbVal_(d.fields[k]); });
+      const m = String(f.img || '').match(/^data:([^;]+);base64,(.*)$/);
+      if (m) {
+        const mese = String(f.data || '').slice(0, 7), it = rad.getFoldersByName(mese), cart = it.hasNext() ? it.next() : rad.createFolder(mese);
+        const link = cart.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], [f.data, f.nome, f.titolo].join(' ') + '.jpg')).getUrl();
+        salvaRiga_('Spunte', f.spunta, { Foto: link });
+      }
+      UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + d.name, { method: 'delete', headers: h, muteHttpExceptions: true });
+    } catch (e) { console.log('Foto hub ' + d.name + ': ' + e); }
+  });
+}

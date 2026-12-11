@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ALP HUB">
+<meta name="theme-color" content="#f5f2ec">
+<title>ALP HUB · Amo la Pizza</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--lime:#cbd300;--lime2:#f4f6cc;--rosso:#c42a23;--ink:#1f1a17;--muted:#6b625b;--bg:#f5f2ec;--line:#e8e2d9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
+button{font-family:inherit;color:inherit}
+h1,h2{font-family:Fredoka,sans-serif;font-weight:600;margin:0}
+h1{font-size:26px;line-height:30px}h2{font-size:18px}
+.wrap{max-width:480px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 120px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}
+.mut{color:var(--muted)}.s12{font-size:12px}.s13{font-size:13px}.b8{font-weight:800}
+.lab{font-size:11px;font-weight:800;letter-spacing:.02em;color:var(--muted)}
+.logo{width:40px;height:38px;object-fit:contain}
+.ico{width:44px;height:44px;border-radius:999px;border:none;background:#fff;display:flex;align-items:center;justify-content:center}
+.view{display:none}.view.on{display:flex;flex-direction:column;gap:12px;animation:in .22s ease}
+@keyframes in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:448px;margin:0 auto;height:68px;padding:6px;border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(31,26,23,.14);display:grid;grid-template-columns:repeat(5,1fr);gap:2px;z-index:5}
+nav button{border:none;background:none;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--muted)}
+nav button.on{background:var(--ink);color:#fff;font-weight:800}nav button.on svg{stroke:var(--lime)}
+svg{flex-shrink:0}
+.ring{width:148px;height:148px;position:relative;flex-shrink:0}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.tb{position:absolute;top:16px;left:16px;width:116px;height:116px;border-radius:999px;border:none;background:var(--rosso);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:0 8px 20px rgba(196,42,35,.28);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tb.out{background:var(--ink);box-shadow:0 8px 20px rgba(31,26,23,.25)}
+.tb .l{font-size:15px;font-weight:800;line-height:18px}.tb .h{font-size:11px;font-weight:700;opacity:.9}
+.dot{width:8px;height:8px;border-radius:999px;background:#6f7400;display:inline-block}
+.dot.no{background:var(--rosso)}
+.strip{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.day{flex:0 0 58px;height:66px;border-radius:18px;border:2px solid transparent;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.day.oggi{background:var(--ink);color:#fff}.day.sel{border-color:var(--rosso)}.day.lib{color:var(--muted)}
+.day b{font-size:16px}.day span{font-size:11px;font-weight:800}
+.task{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;padding:4px 0;border:none;background:none;text-align:left}
+.chk{width:28px;height:28px;border-radius:999px;border:2px solid #c9c1b6;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.task.ok .chk{background:var(--lime);border-color:var(--lime)}
+.task.ok .t{color:var(--muted);text-decoration:line-through}
+.t{font-size:15px;font-weight:700}
+.pill{font-size:11px;font-weight:800;color:var(--rosso);background:#fdecea;padding:6px 10px;border-radius:999px}
+.bar{height:6px;border-radius:999px;background:var(--bg);overflow:hidden}.bar i{display:block;height:6px;background:var(--lime);transition:width .3s}
+.btn{height:52px;border:none;border-radius:999px;background:var(--rosso);color:#fff;font-size:16px;font-weight:800;padding:0 20px}
+.btn.k{background:var(--ink)}.btn.g{background:var(--bg);color:var(--ink)}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;width:100%;color:var(--ink)}
+label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{flex-direction:row;align-items:center;gap:6px;background:var(--bg);padding:8px 12px;border-radius:999px;color:var(--ink)}
+.chips input{width:auto;margin:0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad button{height:64px;border:none;border-radius:20px;background:#fff;font-size:24px;font-weight:800}
+.pins{display:flex;gap:14px;justify-content:center;margin:8px 0}.pins i{width:14px;height:14px;border-radius:999px;border:2px solid var(--ink)}.pins i.on{background:var(--ink)}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;z-index:9;max-width:90%;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}#toast.err{background:var(--rosso)}
+.full{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:420px;margin:0 auto;padding:24px}
+.hide{display:none!important}
+.li{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid #f0ebe3;gap:8px}
+.li:last-child{border-bottom:none}
+</style>
+</head>
+<body>
+<div id="boot" class="full" style="align-items:center"><img src="marchio.png" alt="Amo la Pizza" style="width:72px"></div>
+
+<!-- ACCESSO -->
+<div id="login" class="full hide">
+  <div class="row"><img src="marchio.png" class="logo" alt="Amo la Pizza"><h1>ALP HUB</h1></div>
+  <div id="l1" class="card">
+    <label>Chi sei?<select id="lnome"><option value="">Scegli il tuo nome</option></select></label>
+    <button class="btn" id="lavanti">Avanti</button>
+  </div>
+  <div id="l2" class="hide" style="display:flex;flex-direction:column;gap:12px">
+    <div style="text-align:center"><b id="lchi"></b><div class="mut s13">Inserisci il tuo PIN</div></div>
+    <div class="pins" id="pins"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad"></div>
+    <button class="btn g" id="lindietro">Cambia nome</button>
+  </div>
+</div>
+
+<!-- BLOCCO FACE ID -->
+<div id="lock" class="full hide" style="align-items:center;text-align:center">
+  <img src="marchio.png" alt="Amo la Pizza" style="width:72px">
+  <h1 id="lockchi"></h1>
+  <button class="btn" id="sblocca" style="width:100%">Sblocca con Face ID</button>
+</div>
+
+<!-- APP -->
+<div id="app" class="hide">
+<div class="wrap">
+  <div class="row">
+    <img src="marchio.png" class="logo" alt="Amo la Pizza">
+    <div style="flex:1"><div class="s13 mut" id="oggiTxt" style="font-weight:600"></div><h1 id="titolo">Ciao</h1></div>
+  </div>
+
+  <!-- OGGI -->
+  <section class="view on" id="v-oggi">
+    <div class="card" style="flex-direction:row;align-items:center;gap:12px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
+        <span class="lab">IL TUO TURNO</span>
+        <span id="turnoOre" style="font-family:Fredoka;font-size:22px;line-height:26px;font-weight:600">—</span>
+        <span class="s13 mut" id="turnoRuolo"></span>
+        <span class="s12 b8 row" style="gap:6px;color:#4a4d00" id="gpsTxt"><i class="dot"></i><span>Posizione al momento della timbratura</span></span>
+      </div>
+      <div class="ring">
+        <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="68" fill="none" stroke="#f4f6cc" stroke-width="10"/><circle id="arc" cx="74" cy="74" r="68" fill="none" stroke="#cbd300" stroke-width="10" stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"/></svg>
+        <button class="tb" id="tb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span class="l" id="tbL">Timbra</span><span class="h" id="tbH">tieni premuto 4 s</span></button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="row sp"><h2>La tua settimana</h2><button class="b8 s13" style="border:none;background:none;color:var(--rosso)" data-go="turni">Tutti i turni</button></div>
+      <div class="strip" id="strip"></div>
+      <div class="card" style="padding:10px 14px;border-radius:16px;flex-direction:row;justify-content:space-between" ><span class="b8 s13" id="selG"></span><span class="mut s13" id="selD"></span></div>
+    </div>
+    <div class="card">
+      <div class="row sp"><button data-go="mansioni" class="row" style="border:none;background:none;padding:0;gap:4px"><h2>Mansioni di oggi</h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c42a23" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><span class="s13 b8 mut" id="mCont"></span></div>
+      <div class="bar"><i id="mBar" style="width:3%"></i></div>
+      <div id="mBreve"></div>
+    </div>
+  </section>
+
+  <!-- MANSIONI -->
+  <section class="view" id="v-mansioni">
+    <div class="card"><div class="row sp"><h2 id="fasciaTxt">Mansioni</h2><span class="s13 b8 mut" id="mCont2"></span></div><div class="bar"><i id="mBar2"></i></div><div id="mTutte"></div></div>
+  </section>
+
+  <!-- TURNI -->
+  <section class="view" id="v-turni">
+    <div class="card"><h2>I tuoi prossimi turni</h2><div id="turniLista"></div></div>
+    <div class="card"><span class="lab">CAMBI TURNO, FERIE E MALATTIA</span><span class="s13 mut">In arrivo nella prossima versione.</span></div>
+  </section>
+
+  <!-- BACHECA (staff) -->
+  <section class="view" id="v-bacheca">
+    <div class="card"><h2>Bacheca</h2><span class="mut s13">Avvisi e messaggi: in arrivo nella prossima versione.</span></div>
+  </section>
+
+  <!-- GESTIONE (titolari e responsabili) -->
+  <section class="view" id="v-gestione">
+    <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
+    <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
+    <div class="card" id="editor">
+      <div class="row sp"><h2>Mansioni</h2><button class="btn" style="height:40px;font-size:14px" id="mNuova">+ Nuova</button></div>
+      <form id="mForm" class="hide" style="display:flex;flex-direction:column;gap:10px">
+        <input type="hidden" id="fId">
+        <label>Cosa fare<input id="fTit" maxlength="80" required placeholder="Es. Vetrina e banco puliti"></label>
+        <label>Per chi<div class="chips" id="fRuoli"></div></label>
+        <label>Giorni<div class="chips" id="fGiorni"></div></label>
+        <div class="row"><label style="flex:1">Fascia<select id="fFascia"><option value="cena">Cena</option><option value="pranzo">Pranzo</option><option value="sempre">Sempre</option></select></label><label style="flex:1">Entro le<input id="fEntro" type="time" value="18:00"></label></div>
+        <div class="chips"><label><input type="checkbox" id="fFoto"> Serve la foto</label></div>
+        <div class="row"><button class="btn" style="flex:1" type="submit">Salva</button><button class="btn g" type="button" id="fAnn">Annulla</button></div>
+        <button class="btn g hide" type="button" id="fDel" style="color:var(--rosso)">Elimina mansione</button>
+      </form>
+      <div id="mElenco"></div>
+    </div>
+  </section>
+
+  <!-- PROFILO -->
+  <section class="view" id="v-profilo">
+    <div class="card"><h2 id="pNome"></h2><span class="mut s13" id="pRuolo"></span></div>
+    <div class="card"><div class="row sp"><span class="b8">Sblocco con Face ID</span><button class="btn g" style="height:40px;font-size:14px" id="pFace">Attiva</button></div><span class="s12 mut">Se lo attivi, all'apertura l'app chiede Face ID o l'impronta.</span></div>
+    <div class="card"><span class="s12 mut">Consiglio: aggiungi l'app alla schermata Home (Condividi › Aggiungi a Home) per aprirla al volo.</span></div>
+    <button class="btn g" id="pEsci" style="color:var(--rosso)">Esci da questo telefono</button>
+  </section>
+</div>
+<nav id="nav"></nav>
+</div>
+<input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+<div id="toast"></div>
+
+<script>window.API_URL = "https://script.google.com/macros/s/AKfycbwzKqDFmwR66rYvYyHV4Ih1mdb4jtuXlwYGJskz69RNnCKwuONjjDLgIU8nRQBmYwJf/exec";</script>
+<script src="../fb.js"></script>
+<script>
+(function () {
+  'use strict';
+  const PIZZERIA = [45.6860723, 9.7990781], RAGGIO = 50, HOLD = 4000;
+  const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+  const GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'], GGL = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+  const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  const RUOLI = { cassiere: 'Cassa', rider: 'Rider', responsabile: 'Responsabile', titolare: 'Titolare' };
+  const IC = {
+    oggi: '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>',
+    mansioni: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+    turni: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    bacheca: '<path d="M4 5h16v11H9l-5 4z"/>',
+    gestione: '<path d="M5 12l5 5 9-10"/>',
+    profilo: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
+  };
+  const OK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const toast = (t, err) => { const d = $('#toast'); d.textContent = t; d.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => d.className = '', 2800); };
+  const show = id => ['boot', 'login', 'lock', 'app'].forEach(x => $('#' + x).classList.toggle('hide', x !== id));
+
+  let F = null, me = null, turni = {}, timbr = [], mansioni = {}, spunte = {}, tutteSpunte = {}, tutteTimbr = [], selDay = null, stop = [];
+  const oggi = () => ymd(new Date());
+  const fascia = () => (new Date().getHours() * 60 + new Date().getMinutes()) < 15 * 60 + 30 ? 'pranzo' : 'cena';
+  const capo = () => me && (me.r === 'titolare' || me.r === 'responsabile');
+
+  async function api(fn, a) {
+    const u = await Promise.race([FB.uid(), new Promise(r => setTimeout(() => r(null), 6000))]);
+    const r = await fetch(window.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, a, u }) })
+      .then(x => x.json(), () => { throw new Error('Connessione assente: riprova'); });
+    if (!r.ok) throw new Error(r.e); return r.r;
+  }
+
+  /* ---------- AVVIO ---------- */
+  async function avvio() {
+    const cache = JSON.parse(localStorage.getItem('hub_me') || 'null');
+    if (cache) { me = cache; entra(); }        // apre subito con l'ultimo accesso, poi verifica
+    try { F = await FB.avvia(); } catch (e) { if (!cache) { show('login'); loginInit(); } return; }
+    F.fs.onSnapshot(F.fs.doc(F.db, 'staffAccessi/' + F.uid), s => {
+      if (s.exists()) {
+        const d = s.data(), nuovo = !me || me.nome !== d.nome;
+        me = { nome: d.nome, r: d.r }; localStorage.setItem('hub_me', JSON.stringify(me));
+        if (nuovo) entra(); else ascolta();
+      } else { me = null; localStorage.removeItem('hub_me'); show('login'); loginInit(); }
+    }, () => { if (!cache) { show('login'); loginInit(); } });
+  }
+
+  function entra() {
+    if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
+    show('app'); disegnaNav(); intestazione(); ascolta(); render();
+  }
+
+  /* ---------- LOGIN ---------- */
+  let pin = '', nomeSel = '';
+  async function loginInit() {
+    const sel = $('#lnome'), riempi = l => { sel.innerHTML = '<option value="">Scegli il tuo nome</option>' + l.map(n => `<option>${esc(n)}</option>`).join(''); };
+    const c = JSON.parse(localStorage.getItem('hub_nomi') || '[]'); if (c.length) riempi(c);
+    try { const l = await api('hubNomi', []); localStorage.setItem('hub_nomi', JSON.stringify(l)); riempi(l); } catch (e) { if (!c.length) toast(e.message, 1); }
+  }
+  $('#lavanti').onclick = () => { nomeSel = $('#lnome').value; if (!nomeSel) return toast('Scegli il tuo nome', 1); $('#lchi').textContent = nomeSel; $('#l1').classList.add('hide'); $('#l2').classList.remove('hide'); pin = ''; pins(); };
+  $('#lindietro').onclick = () => { $('#l2').classList.add('hide'); $('#l1').classList.remove('hide'); };
+  $('#pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}">${k}</button>`).join('');
+  const pins = () => $$('#pins i').forEach((x, i) => x.classList.toggle('on', i < pin.length));
+  $('#pad').onclick = async e => {
+    const k = e.target.dataset && e.target.dataset.k; if (k == null) return;
+    if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+    pins();
+    if (pin.length === 4) {
+      try { toast('Controllo…'); const r = await api('hubAccedi', [nomeSel, pin]); me = { nome: r.nome, r: r.ruolo }; localStorage.setItem('hub_me', JSON.stringify(me)); sessionStorage.setItem('hub_ok', '1'); toast('Benvenuto ' + r.nome.split(' ')[0]); entra(); }
+      catch (err) { toast(err.message, 1); pin = ''; pins(); }
+    }
+  };
+
+  /* ---------- FACE ID (passkey del telefono) ---------- */
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function faceAttiva() {
+    if (!window.PublicKeyCredential) return toast('Questo telefono non supporta Face ID qui', 1);
+    try {
+      const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'ALP HUB' },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: me.nome, displayName: me.nome },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }, timeout: 60000 } });
+      localStorage.setItem('hub_face', b64(c.rawId)); sessionStorage.setItem('hub_ok', '1'); toast('Face ID attivo'); profilo();
+    } catch (e) { toast('Face ID non attivato', 1); }
+  }
+  $('#sblocca').onclick = async () => {
+    try {
+      await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64(localStorage.getItem('hub_face')) }], userVerification: 'required', timeout: 60000 } });
+      sessionStorage.setItem('hub_ok', '1'); entra();
+    } catch (e) { toast('Riprova', 1); }
+  };
+
+  /* ---------- DATI IN TEMPO REALE ---------- */
+  function ascolta() {
+    if (!F || !me) return;
+    stop.forEach(f => f()); stop = [];
+    const { fs, db } = F, q = (c, ...w) => fs.query(fs.collection(db, c), ...w), on = (qq, cb) => stop.push(fs.onSnapshot(qq, cb, e => console.log(e)));
+    on(q('staffTurni', fs.where('nome', '==', me.nome)), s => { turni = {}; s.forEach(d => { const x = d.data(); turni[x.data] = x; }); render(); });
+    on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
+    on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); });
+    on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
+    if (capo()) {
+      on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
+      on(q('spunte', fs.where('data', '==', oggi())), s => { tutteSpunte = {}; s.forEach(d => { tutteSpunte[d.id] = d.data(); }); renderGestione(); });
+    }
+  }
+
+  /* ---------- NAVIGAZIONE ---------- */
+  function disegnaNav() {
+    const voci = ['oggi', 'mansioni', 'turni', capo() ? 'gestione' : 'bacheca', 'profilo'];
+    const nomi = { oggi: 'Oggi', mansioni: 'Mansioni', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' };
+    $('#nav').innerHTML = voci.map(v => `<button data-go="${v}" class="${v === 'oggi' ? 'on' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6b625b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[v]}</svg>${nomi[v]}</button>`).join('');
+    $('#editor').classList.toggle('hide', me.r !== 'titolare');
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) vai(b.dataset.go); });
+  function vai(v) {
+    $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+    $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
+    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' }[v];
+    if (v === 'profilo') profilo();
+    scrollTo(0, 0);
+  }
+  function intestazione() { const d = new Date(); $('#oggiTxt').textContent = GGL[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()] + ' · ' + (RUOLI[me.r] || ''); $('#titolo').textContent = 'Ciao ' + me.nome.split(' ')[0]; }
+
+  /* ---------- RENDER ---------- */
+  function render() { if (!me || $('#app').classList.contains('hide')) return; renderTurno(); renderStrip(); renderMansioni(); renderTurniLista(); }
+
+  function renderTurno() {
+    const t = turni[oggi()];
+    $('#turnoOre').textContent = t && t.inizio ? t.inizio + ' – ' + t.fine : 'Nessun turno oggi';
+    $('#turnoRuolo').textContent = (t && t.note) || RUOLI[me.r] || '';
+    const ult = timbr[timbr.length - 1], dentro = ult && ult.tipo === 'entrata';
+    $('#tb').classList.toggle('out', !!dentro);
+    $('#tbL').textContent = dentro ? 'Esci' : 'Timbra'; $('#tbH').textContent = 'tieni premuto 4 s';
+    $('#gpsTxt').innerHTML = dentro ? `<i class="dot"></i><span>Entrata alle ${hm(new Date(ult.ms))}</span>` : (ult ? `<i class="dot no"></i><span>Uscita alle ${hm(new Date(ult.ms))}</span>` : '<i class="dot"></i><span>La posizione si legge solo quando timbri</span>');
+  }
+  function giorni(n) { const out = [], d = new Date(); d.setDate(d.getDate() - 1); for (let i = 0; i < n; i++) { out.push(new Date(d)); d.setDate(d.getDate() + 1); } return out; }
+  function renderStrip() {
+    const gs = giorni(15); if (!selDay) selDay = oggi();
+    $('#strip').innerHTML = gs.map(d => { const k = ymd(d), t = turni[k]; return `<button class="day ${k === oggi() ? 'oggi' : ''} ${k === selDay ? 'sel' : ''} ${t ? '' : 'lib'}" data-day="${k}"><span>${GG[d.getDay()]}</span><b>${d.getDate()}</b><span>${t ? esc(t.inizio) : 'Libero'}</span></button>`; }).join('');
+    const d = new Date(selDay + 'T12:00'), t = turni[selDay];
+    $('#selG').textContent = GGL[d.getDay()] + ' ' + d.getDate() + (selDay === oggi() ? ' · oggi' : '');
+    $('#selD').textContent = t ? (t.note || RUOLI[me.r]) + ' · ' + t.inizio + '–' + t.fine : 'Riposo';
+    if (!renderStrip.fatto) { const o = $('#strip .oggi'); if (o) $('#strip').scrollLeft = o.offsetLeft - 90; renderStrip.fatto = 1; }
+  }
+  $('#strip').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { selDay = b.dataset.day; const s = $('#strip').scrollLeft; renderStrip(); $('#strip').scrollLeft = s; } };
+
+  function mieMansioni() {
+    const dow = new Date().getDay(), f = fascia();
+    return Object.values(mansioni).filter(m => m.attiva !== false && (m.ruoli || []).some(r => r === 'tutti' || r === me.r) && (m.giorni || []).indexOf(dow) >= 0 && (m.fascia === 'sempre' || m.fascia === f))
+      .sort((a, b) => String(a.entro).localeCompare(String(b.entro)) || String(a.titolo).localeCompare(String(b.titolo)));
+  }
+  function rigaM(m) {
+    const s = spunte[m.id], ok = !!s;
+    return `<button class="task ${ok ? 'ok' : ''}" data-m="${m.id}"><span class="chk">${ok ? OK : ''}</span><span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(m.titolo)}</span><span class="s12 mut">${ok ? (s.foto ? 'Foto inviata · ' : 'Fatto alle ') + hm(new Date(s.ms)) : 'Entro le ' + esc(m.entro) + (m.foto ? ' · serve la foto' : '')}</span></span>${m.foto && !ok ? '<span class="pill">SCATTA</span>' : ''}</button>`;
+  }
+  function renderMansioni() {
+    const l = mieMansioni(), fatte = l.filter(m => spunte[m.id]).length, pc = l.length ? Math.max(3, fatte / l.length * 100) : 0;
+    const vuoto = '<div class="s13 mut" style="padding:8px 0">Nessuna mansione in questa fascia.</div>';
+    $('#mCont').textContent = $('#mCont2').textContent = fatte + ' di ' + l.length;
+    $('#mBar').style.width = $('#mBar2').style.width = pc + '%';
+    const daFare = l.filter(m => !spunte[m.id]);
+    $('#mBreve').innerHTML = l.length ? (daFare.length ? daFare.slice(0, 3).map(rigaM).join('') : '<div class="s13 b8" style="padding:8px 0;color:#4a4d00">Tutto fatto, grazie!</div>') : vuoto;
+    $('#mTutte').innerHTML = l.length ? l.map(rigaM).join('') : vuoto;
+    $('#fasciaTxt').textContent = fascia() === 'pranzo' ? 'Fascia pranzo' : 'Fascia cena';
+  }
+  function renderTurniLista() {
+    const ks = Object.keys(turni).filter(k => k >= oggi()).sort().slice(0, 14);
+    $('#turniLista').innerHTML = ks.length ? ks.map(k => { const d = new Date(k + 'T12:00'), t = turni[k]; return `<div class="li"><span class="b8 s13" style="width:64px">${GGL[d.getDay()].slice(0, 3)} ${d.getDate()}</span><span style="flex:1;font-weight:700">${esc(t.inizio)} – ${esc(t.fine)}</span><span class="s12 mut">${esc(t.note || '')}</span></div>`; }).join('') : '<span class="s13 mut">I turni arrivano da Fluida: appena caricati li vedi qui.</span>';
+  }
+
+  /* ---------- SPUNTA MANSIONI ---------- */
+  let fotoPer = null;
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b || !F) return;
+    const m = mansioni[b.dataset.m], id = oggi() + '__' + me.nome + '__' + m.id;
+    if (spunte[m.id]) { await F.fs.deleteDoc(F.fs.doc(F.db, 'spunte', id)).catch(() => toast('Non riesco a togliere la spunta', 1)); return; }
+    if (m.foto) { fotoPer = m; $('#cam').value = ''; $('#cam').click(); return; }
+    spunta(m, false);
+  });
+  function spunta(m, foto) {
+    const id = oggi() + '__' + me.nome + '__' + m.id, now = Date.now();
+    spunte[m.id] = { mid: m.id, ms: now, foto }; render();       // subito a schermo, anche senza rete
+    F.fs.setDoc(F.fs.doc(F.db, 'spunte', id), { nome: me.nome, mid: m.id, titolo: m.titolo, data: oggi(), ms: now, agg: now, foto }).catch(() => { delete spunte[m.id]; render(); toast('Spunta non salvata', 1); });
+    return id;
+  }
+  $('#cam').onchange = async () => {
+    const f = $('#cam').files[0], m = fotoPer; if (!f || !m) return;
+    try {
+      const img = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.6), id = spunta(m, true);
+      await F.fs.addDoc(F.fs.collection(F.db, 'fotoMansioni'), { nome: me.nome, mid: m.id, titolo: m.titolo, data: oggi(), spunta: id, img: data, agg: Date.now() });
+      toast('Foto inviata');
+    } catch (e) { toast('Foto non inviata: riprova', 1); }
+  };
+
+  /* ---------- TIMBRATURA: tieni premuto 4 secondi ---------- */
+  let hold = null, posP = null;
+  const arc = $('#arc'), C = 427.3;
+  function posizione() {
+    return new Promise((ok, ko) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => ko(e), { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 }) : ko(new Error('GPS assente')));
+  }
+  const metri = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180, dl = r(b[0] - a[0]), dg = r(b[1] - a[1]); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dg / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); };
+  function inizio(e) {
+    e.preventDefault(); if (hold) return;
+    posP = posizione(); posP.catch(() => {});             // il GPS parte subito, mentre tiene premuto
+    const t0 = performance.now();
+    if (navigator.vibrate) navigator.vibrate(10);
+    hold = requestAnimationFrame(function tick(t) {
+      const p = Math.min(1, (t - t0) / HOLD);
+      arc.style.strokeDashoffset = C * (1 - p); $('#tbH').textContent = Math.ceil((1 - p) * 4) + ' s';
+      if (p >= 1) { hold = null; fine(true); timbra(); } else hold = requestAnimationFrame(tick);
+    });
+  }
+  function fine(fatto) { if (hold) cancelAnimationFrame(hold); hold = null; if (!fatto) { arc.style.strokeDashoffset = C; $('#tbH').textContent = 'tieni premuto 4 s'; } }
+  const tb = $('#tb');
+  tb.addEventListener('pointerdown', inizio); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => tb.addEventListener(ev, () => { if (hold) fine(false); }));
+  tb.addEventListener('contextmenu', e => e.preventDefault());
+
+  async function timbra() {
+    if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+    $('#tbH').textContent = 'controllo GPS…';
+    let c;
+    try { c = await posP; } catch (e) { arc.style.strokeDashoffset = C; renderTurno(); return toast(e && e.code === 1 ? 'Consenti la posizione per timbrare (Impostazioni › Safari › Posizione)' : 'GPS non disponibile: riprova all\'aperto', 1); }
+    const dist = metri(PIZZERIA, [c.latitude, c.longitude]), acc = Math.round(c.accuracy || 0);
+    if (dist > RAGGIO && dist - Math.min(acc, 40) > RAGGIO) { arc.style.strokeDashoffset = C; renderTurno(); return toast(`Sei a ${dist} m dalla pizzeria: per timbrare devi essere qui`, 1); }
+    const ult = timbr[timbr.length - 1], tipo = ult && ult.tipo === 'entrata' ? 'uscita' : 'entrata', now = Date.now();
+    const doc = { nome: me.nome, r: me.r, tipo, quando: F.fs.serverTimestamp(), ms: now, agg: now, data: oggi(), lat: c.latitude, lng: c.longitude, acc, dist, off: !navigator.onLine };
+    timbr.push(Object.assign({}, doc)); renderTurno();                      // subito a schermo
+    F.fs.addDoc(F.fs.collection(F.db, 'timbrature'), doc).catch(() => { timbr.pop(); renderTurno(); toast('Timbratura non salvata: riprova', 1); });
+    $('#tbL').textContent = tipo === 'entrata' ? 'Entrata ' + hm(new Date(now)) : 'Uscita ' + hm(new Date(now));
+    $('#tbH').textContent = tipo === 'entrata' ? 'Buon lavoro!' : 'A presto!';
+    toast(tipo === 'entrata' ? 'Entrata registrata alle ' + hm(new Date(now)) : 'Uscita registrata alle ' + hm(new Date(now)));
+    setTimeout(() => { arc.style.strokeDashoffset = C; renderTurno(); }, 2500);
+  }
+
+  /* ---------- GESTIONE ---------- */
+  function renderGestione() {
+    if (!capo()) return;
+    const ult = {}; tutteTimbr.forEach(t => { ult[t.nome] = t; });
+    const dentro = Object.values(ult).filter(t => t.tipo === 'entrata');
+    $('#presN').textContent = dentro.length;
+    $('#presenze').innerHTML = dentro.length ? dentro.map(t => `<div class="li"><span class="b8">${esc(t.nome)}</span><span class="s12 mut">dalle ${hm(new Date(t.ms))}${t.off ? ' · offline' : ''}</span></div>`).join('') : '<span class="s13 mut">Nessuno ha ancora timbrato.</span>';
+    // mansioni scadute senza spunta, per chi ha timbrato oggi
+    const dow = new Date().getDay(), ora = hm(new Date()), f = fascia(), out = [];
+    Object.keys(ult).forEach(nome => Object.values(mansioni).forEach(m => {
+      if (m.attiva === false || (m.giorni || []).indexOf(dow) < 0 || !(m.fascia === 'sempre' || m.fascia === f) || !(m.entro < ora)) return;
+      if (tutteSpunte[oggi() + '__' + nome + '__' + m.id]) return;
+      if ((m.ruoli || []).indexOf('tutti') < 0 && (m.ruoli || []).indexOf(ult[nome].r) < 0) return;
+      out.push(`<div class="li"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc(nome)} · entro le ${esc(m.entro)}</span></span></div>`);
+    }));
+    $('#nonFatte').innerHTML = out.length ? out.join('') : '<span class="s13 mut">Tutto in regola.</span>';
+    renderElenco();
+  }
+  function renderElenco() {
+    if (me.r !== 'titolare') return;
+    const l = Object.values(mansioni).sort((a, b) => (a.fascia + a.entro).localeCompare(b.fascia + b.entro));
+    $('#mElenco').innerHTML = l.length ? l.map(m => `<button class="li" data-ed="${m.id}" style="width:100%;border:none;background:none;text-align:left;padding:8px 0"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc((m.ruoli || []).map(r => RUOLI[r] || 'Tutti').join(', '))} · ${esc(m.fascia)} · entro ${esc(m.entro)} · ${(m.giorni || []).map(g => GG[g].slice(0, 2)).join(' ')}${m.foto ? ' · foto' : ''}</span></span></button>`).join('') : '<span class="s13 mut">Nessuna mansione: crea la prima con "+ Nuova".</span>';
+  }
+  $('#fRuoli').innerHTML = ['tutti', 'cassiere', 'rider', 'responsabile'].map(r => `<label><input type="checkbox" value="${r}"> ${r === 'tutti' ? 'Tutti' : RUOLI[r]}</label>`).join('');
+  $('#fGiorni').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(g => `<label><input type="checkbox" value="${g}" checked> ${GG[g].slice(0, 1) + GG[g].slice(1).toLowerCase()}</label>`).join('');
+  function apriForm(m) {
+    $('#mForm').classList.remove('hide'); $('#fDel').classList.toggle('hide', !m);
+    $('#fId').value = m ? m.id : ''; $('#fTit').value = m ? m.titolo : ''; $('#fFascia').value = m ? m.fascia : 'cena'; $('#fEntro').value = m ? m.entro : '18:00'; $('#fFoto').checked = !!(m && m.foto);
+    $$('#fRuoli input').forEach(x => x.checked = m ? (m.ruoli || []).indexOf(x.value) >= 0 : x.value === 'cassiere');
+    $$('#fGiorni input').forEach(x => x.checked = m ? (m.giorni || []).indexOf(Number(x.value)) >= 0 : true);
+    $('#fTit').focus();
+  }
+  $('#mNuova').onclick = () => apriForm(null);
+  $('#fAnn').onclick = () => $('#mForm').classList.add('hide');
+  $('#mElenco').onclick = e => { const b = e.target.closest('[data-ed]'); if (b) apriForm(mansioni[b.dataset.ed]); };
+  $('#mForm').onsubmit = async e => {
+    e.preventDefault();
+    const d = { titolo: $('#fTit').value.trim(), fascia: $('#fFascia').value, entro: $('#fEntro').value, foto: $('#fFoto').checked, attiva: true,
+      ruoli: $$('#fRuoli input:checked').map(x => x.value), giorni: $$('#fGiorni input:checked').map(x => Number(x.value)), agg: Date.now() };
+    if (!d.titolo || !d.ruoli.length || !d.giorni.length) return toast('Scrivi la mansione e scegli per chi e quali giorni', 1);
+    const id = $('#fId').value || ('m' + Date.now().toString(36));
+    try { await F.fs.setDoc(F.fs.doc(F.db, 'mansioni', id), d); $('#mForm').classList.add('hide'); toast('Mansione salvata'); } catch (err) { toast('Non salvata: ' + err.message, 1); }
+  };
+  $('#fDel').onclick = async () => { const id = $('#fId').value; if (!id || !confirm('Eliminare questa mansione?')) return; await F.fs.deleteDoc(F.fs.doc(F.db, 'mansioni', id)); $('#mForm').classList.add('hide'); toast('Eliminata'); };
+
+  /* ---------- PROFILO ---------- */
+  function profilo() {
+    $('#pNome').textContent = me.nome; $('#pRuolo').textContent = RUOLI[me.r] || '';
+    const on = !!localStorage.getItem('hub_face'); $('#pFace').textContent = on ? 'Disattiva' : 'Attiva';
+  }
+  $('#pFace').onclick = () => { if (localStorage.getItem('hub_face')) { localStorage.removeItem('hub_face'); profilo(); toast('Face ID disattivato'); } else faceAttiva(); };
+  $('#pEsci').onclick = () => { if (!confirm('Uscire da questo telefono? Per rientrare servirà il PIN.')) return; localStorage.removeItem('hub_me'); localStorage.removeItem('hub_face'); sessionStorage.clear(); const r = indexedDB.deleteDatabase('firebaseLocalStorageDb'); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); };
+
+  setInterval(() => { if (me && !$('#app').classList.contains('hide')) render(); }, 60000);   // cambio fascia e mansioni scadute
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  avvio();
+})();
+</script>
+</body>
+</html>

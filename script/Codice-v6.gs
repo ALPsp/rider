@@ -108,7 +108,7 @@ function doGet(e) {
 function api_() {
   return { riderStato: riderStato, riderFotoCruscotto: riderFotoCruscotto, riderConfermaKm: riderConfermaKm, riderScansiona: riderScansiona,
     riderAggiungi: riderAggiungi, riderTogli: riderTogli, riderParto: riderParto, riderConsegnato: riderConsegnato, riderRientrato: riderRientrato,
-    riderPosizione: riderPosizione, riderIndicazioni: riderIndicazioni, riderVersa: riderVersa, hubDati: hubDati, geocodifica: geocodifica };
+    riderPosizione: riderPosizione, riderIndicazioni: riderIndicazioni, riderVersa: riderVersa, hubDati: hubDati, geocodifica: geocodifica, hubNomi: hubNomi, hubAccedi: hubAccedi };
 }
 function doPost(e) {
   let out;
@@ -1008,6 +1008,7 @@ function fbDopo_(e, out) {
     if (q.u && /^[A-Za-z0-9]{10,64}$/.test(q.u)) {
       if (q.fn === 'riderStato') fbScrivi_('accessi/' + q.u, { ruolo: 'rider', nome: r.nome });
       if (q.fn === 'hubDati') fbScrivi_('accessi/' + q.u, { ruolo: 'hub', nome: r.chi });
+      if (q.fn === 'hubAccedi') fbScrivi_('staffAccessi/' + q.u, { nome: r.nome, r: r.ruolo });
     }
     if (FB_STATO[q.fn] && r.nome) {
       fbScrivi_('stato/' + r.nome, { json: JSON.stringify(r) });
