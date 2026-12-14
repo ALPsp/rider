@@ -1041,7 +1041,7 @@ function reportLunedi_(forza) {
     const x = typeof r[4] === 'number' ? r[4] : null, dc = typeof r[14] === 'number' ? r[14] : null;
     if (x != null) { totInc += x; totObi += obi; } if (dc != null) totDiffC += dc;
     const col = x == null ? '#888' : x >= obi ? '#4a7a00' : '#c42a23';
-    return '<tr><td>' + e(Utilities.formatDate(new Date(g + 'T12:00:00'), 'Europe/Rome', 'EEE d')) + '</td><td style="text-align:right;color:' + col + '"><b>' + eur(x) + '</b></td><td style="text-align:right;color:#888">' + eur(obi) + '</td><td style="text-align:right">' + (dc == null ? '<span style="color:#888">non contati</span>' : eur(dc)) + '</td></tr>';
+    return '<tr><td>' + (['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'][dw] + ' ' + Number(g.slice(8))) + '</td><td style="text-align:right;color:' + col + '"><b>' + eur(x) + '</b></td><td style="text-align:right;color:#888">' + eur(obi) + '</td><td style="text-align:right">' + (dc == null ? '<span style="color:#888">non contati</span>' : eur(dc)) + '</td></tr>';
   }).join('');
   // 3) KM RIDER
   const km = {};
