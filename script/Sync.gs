@@ -621,6 +621,7 @@ function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
   if (!hubSS_()) return;
   try { hubAvvisiRichieste_(); hubBancaOre_(); hubAvvisiMessaggi_(); } catch (e) { console.log('Richieste/messaggi: ' + e); }
+  try { hubAvvisiMerce_(); } catch (e) { console.log('Arrivo merce: ' + e); }
   if (m < 9 * 60 + 30) return;
   const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
@@ -867,4 +868,26 @@ function carica2027() {
   });
   const n = db27Commit_(docs);
   console.log('Scritti ' + n + ' documenti su ' + docs.length + ' · ' + JSON.stringify(conta));
+}
+
+
+/* ---------- ARRIVO MERCE: avviso ad Andrea e Meris se qualcosa è diverso dall'ordinato (ogni minuto, da hubPromemoria) ---------- */
+function hubAvvisiMerce_() {
+  const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_o_t') || Date.now()) - 90000, ora = Date.now();
+  const cambiati = fbCambiati_('ordiniFornitori', dal);
+  pr.setProperty('hub_o_t', String(ora));
+  const c = CacheService.getScriptCache();
+  cambiati.forEach(function (o) {
+    if (o.stato !== 'ricevuto') return;
+    const k = 'hm_' + o.id; if (c.get(k)) return; c.put(k, '1', 21600);
+    const sp = o.spunte || {}, d = [];
+    (o.righe || []).forEach(function (r) {
+      const v = Number(sp[r.id] || 0), q = Number(r.q || 0);
+      if (v !== q) d.push(q ? (v ? r.nome + ' ' + v + ' di ' + q : r.nome + ' non arrivato') : r.nome + ' non ordinato');
+    });
+    String(o.note || '').split('\n').forEach(function (x) { if (/^Non ordinato/.test(x)) d.push(x.replace(/^Non ordinato: /, '') + ' non ordinato'); });
+    if (!d.length) return;
+    const testo = (o.ricevutoDa ? String(o.ricevutoDa).split(' ')[0] + ': ' : '') + d.slice(0, 4).join(' · ') + (d.length > 4 ? ' e altre ' + (d.length - 4) : '');
+    ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (n) { hubPush_(n, '📦 ' + (o.nomeFornitore || o.fornitore) + ': ' + d.length + ' differenze', testo); });
+  });
 }
