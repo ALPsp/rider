@@ -749,7 +749,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${m('Contanti attesi', att)}${m('Contati', con)}</div>
       <div class="li" style="border:0"><span>Differenza</span>${manc ? `<span class="s12 mut">manca il conteggio di ${manc} giorn${manc === 1 ? 'o' : 'i'}</span>` : tagDiff(Math.round((con - att) * 100) / 100)}</div>`;
     $('#cxLista').innerHTML = gg.slice(0, 14).map(x => { const y = giornoCassa(x.data), d = y.contati != null && y.contantiAttesi != null ? Math.round((y.contati - y.contantiAttesi) * 100) / 100 : null; return `<div class="li" data-cx="${x.data}" style="cursor:pointer"><span style="width:72px" class="b8 s13">${esc(dataIt(x.data))}</span><span style="flex:1" class="s13">${eur(y.incasso)}</span>${tagDiff(d)}</div>`; }).join('');
-    $('#cxFonte').textContent = 'Fonte: Foglio "MODULO CHIUSURA 2026" (si aggiorna ogni 15 minuti). Verde = entro ' + SOGLIA + ' €.';
+    $('#cxFonte').textContent = 'Fonte: Foglio "CHIUSURA 2027" (si aggiorna ogni 15 minuti; i giorni del 2026 vengono dal vecchio foglio, solo in lettura). Verde = entro ' + SOGLIA + ' €.';
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-cx]'); if (b) { cxSel = b.dataset.cx; renderCassa(); scrollTo(0, 0); } });
   document.addEventListener('click', async e => {

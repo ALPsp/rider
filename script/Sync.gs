@@ -894,43 +894,47 @@ function hubAvvisiMerce_() {
 }
 
 
-/* ---------- CASSA: copia nel database (solo titolari) le ultime 6 settimane del Foglio "MODULO CHIUSURA 2026" ---------- */
-const CASSA_FOGLIO = '1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E';
+/* ---------- CASSA (solo titolari): Foglio "CHIUSURA 2027" (dal 2027) + archivio "MODULO CHIUSURA 2026" in SOLA LETTURA ---------- */
+const CASSA_FOGLIO = '1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E';        // 2026: archivio, lo script non ci scrive MAI
+const CASSA_2027 = '1r6Ou_58Lbcis2juvt1-Kh5lHInUQDFW6SGIlEIMV8qc';          // CHIUSURA 2027, scheda "Chiusura"
 function hubCassa_() {
-  const sh = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1'), v = sh.getDataRange().getValues(), fx = sh.getDataRange().getFormulas();
-  // dati automatici: report Z-Menù (PDF del mattino) e SumUp (Foglio "SUMUP AMO LA PIZZA" › Riepilogo giorni)
-  const zr = cassaZmenu_(), su = cassaSumup_();
-  for (let i = 2; i < v.length; i++) {
-    if (!(v[i][0] instanceof Date)) continue;
-    const k = Utilities.formatDate(v[i][0], 'Europe/Rome', 'yyyy-MM-dd'), z = zr[k];
-    if (!z || z.incasso == null) continue;
-    const vuota = function (c) { return v[i][c] === '' && !fx[i][c]; };
-    if (!vuota(23)) continue;                                   // l'incasso c'è già: non tocco niente di quel giorno
-    const metti = function (c, x) { if (x != null && vuota(c)) { sh.getRange(i + 1, c + 1).setValue(x); v[i][c] = x; } };
-    metti(23, z.incasso); metti(24, z.bancomat); metti(25, su[k] != null ? su[k] : z.ponyPos); metti(26, z.deliveroo);
+  const n = function (x) { return typeof x === 'number' ? Math.round(x * 100) / 100 : null; };
+  const kd = function (d) { return Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd'); };
+  const oggi = new Date(), da = new Date(oggi.getTime() - 45 * 864e5), giorni = [];
+  const zr = cassaZmenu_(), su = cassaSumup_(), app = hubLista_('cassa');
+  // 2027: riempie i giorni vuoti con Z-Menù e SumUp, scrive i contanti contati dall'app (colonna N)
+  const sh = SpreadsheetApp.openById(CASSA_2027).getSheetByName('Chiusura'), v = sh.getDataRange().getValues(), fx = sh.getDataRange().getFormulas();
+  for (let i = 1; i < v.length; i++) {
+    if (!(v[i][0] instanceof Date) || v[i][0] > oggi) continue;
+    const k = kd(v[i][0]), z = zr[k], c = app[k];
+    const vuota = function (col) { return v[i][col] === '' && !fx[i][col]; };
+    const metti = function (col, x) { if (x != null && vuota(col)) { sh.getRange(i + 1, col + 1).setValue(x); v[i][col] = x; } };
+    if (z && z.incasso != null && vuota(4)) { metti(4, z.incasso); metti(5, z.bancomat); metti(6, su[k] != null ? su[k] : z.ponyPos); metti(7, z.deliveroo); metti(21, z.ponyPos); }
+    if (c && typeof c.contati === 'number' && Math.abs(Number(v[i][13] || 0) - c.contati) > 0.004 && !fx[i][13]) { sh.getRange(i + 1, 14).setValue(c.contati); v[i][13] = c.contati; }
   }
   SpreadsheetApp.flush();
-  // i contanti contati scritti nell'app (Andrea e Meris) vanno nella colonna "CONTANTI CHE HO" del Foglio
-  const app = hubLista_('cassa');
-  for (let i = 2; i < v.length; i++) {
-    if (!(v[i][0] instanceof Date)) continue;
-    const k = Utilities.formatDate(v[i][0], 'Europe/Rome', 'yyyy-MM-dd'), x = app[k];
-    if (x && typeof x.contati === 'number' && Math.abs(Number(v[i][31] || 0) - x.contati) > 0.004) { sh.getRange(i + 1, 32).setValue(x.contati); v[i][31] = x.contati; }
+  const v27 = sh.getDataRange().getValues();
+  for (let i = 1; i < v27.length; i++) {
+    const r = v27[i], d = r[0]; if (!(d instanceof Date) || d < da || d > oggi) continue;
+    const k = kd(d);
+    giorni.push({ data: k, op: [r[2], r[3]].filter(String).join(' / '), incasso: n(r[4]), bancomat: n(r[5]), sumup: n(r[6]), deliveroo: n(r[7]),
+      nonRiscossi: n(r[8]), fatture: n(r[9]), uscite: n(r[10]), contantiAttesi: n(r[12]), contati: n(r[13]), chiusureCasse: n(r[18]), diffVera: n(r[19]),
+      note: String(r[11] || '').slice(0, 200), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2027' });
   }
-  const n = function (x) { return typeof x === 'number' ? Math.round(x * 100) / 100 : null; };
-  const oggi = new Date(), da = new Date(oggi.getTime() - 45 * 864e5), giorni = [];
-  for (let i = 2; i < v.length; i++) {
-    const r = v[i], d = r[0];
-    if (!(d instanceof Date) || d < da || d > oggi) continue;
-    giorni.push({ data: Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd'), op: String(r[2] || '').replace('(vuoto)', ''),
-      incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]), nonRiscossi: n(r[27]), uscite: n(r[28]),
-      contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]), differenza: n(r[38]),
-      diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,
-      note: String(r[39] || '').slice(0, 200), z: zr[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] || null, sumupApi: su[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] == null ? null : su[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] });
+  // 2026: solo lettura per gli ultimi giorni dell'anno
+  if (da.getFullYear() < 2027) {
+    const w = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1').getDataRange().getValues();
+    for (let i = 2; i < w.length; i++) {
+      const r = w[i], d = r[0]; if (!(d instanceof Date) || d < da || d > oggi) continue;
+      const k = kd(d);
+      giorni.push({ data: k, op: String(r[2] || '').replace('(vuoto)', ''), incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]),
+        nonRiscossi: n(r[27]), uscite: n(r[28]), contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]),
+        diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,
+        note: String(r[39] || '').slice(0, 200), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2026' });
+    }
   }
-  db27Commit_([['report/cassa', { giorni: giorni, fonte: 'MODULO CHIUSURA 2026' }]]);
+  db27Commit_([['report/cassa', { giorni: giorni, fonte: 'CHIUSURA 2027 (+ archivio 2026 in sola lettura)' }]]);
 }
-
 
 /** Legge i PDF "REPORT DEL GIORNO gg-mm-aaaa" di Z-Menù (cartella su Drive) degli ultimi 10 giorni. Ogni PDF si legge una volta sola. */
 const CASSA_ZMENU_CARTELLA = '1WT6ptLdGa7rZF11zBJNf6HI6Gwpe1tIn';
