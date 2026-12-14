@@ -897,7 +897,14 @@ function hubAvvisiMerce_() {
 /* ---------- CASSA: copia nel database (solo titolari) le ultime 6 settimane del Foglio "MODULO CHIUSURA 2026" ---------- */
 const CASSA_FOGLIO = '1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E';
 function hubCassa_() {
-  const v = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1').getDataRange().getValues();
+  const sh = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1'), v = sh.getDataRange().getValues();
+  // i contanti contati scritti nell'app (Andrea e Meris) vanno nella colonna "CONTANTI CHE HO" del Foglio
+  const app = hubLista_('cassa');
+  for (let i = 2; i < v.length; i++) {
+    if (!(v[i][0] instanceof Date)) continue;
+    const k = Utilities.formatDate(v[i][0], 'Europe/Rome', 'yyyy-MM-dd'), x = app[k];
+    if (x && typeof x.contati === 'number' && Math.abs(Number(v[i][31] || 0) - x.contati) > 0.004) { sh.getRange(i + 1, 32).setValue(x.contati); v[i][31] = x.contati; }
+  }
   const n = function (x) { return typeof x === 'number' ? Math.round(x * 100) / 100 : null; };
   const oggi = new Date(), da = new Date(oggi.getTime() - 45 * 864e5), giorni = [];
   for (let i = 2; i < v.length; i++) {
@@ -906,6 +913,7 @@ function hubCassa_() {
     giorni.push({ data: Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd'), op: String(r[2] || '').replace('(vuoto)', ''),
       incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]), nonRiscossi: n(r[27]), uscite: n(r[28]),
       contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]), differenza: n(r[38]),
+      diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,
       note: String(r[39] || '').slice(0, 200) });
   }
   db27Commit_([['report/cassa', { giorni: giorni, fonte: 'MODULO CHIUSURA 2026' }]]);

@@ -114,6 +114,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- OGGI -->
   <section class="view on" id="v-oggi">
     <a href="../rider/" class="card hide" id="consegneBtn" style="background:var(--lime);flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h6l3-7h3M9 7h4l2 3"/></svg><span style="flex:1;font-size:17px;font-weight:800">Consegne</span><span class="s13 b8">Apri ›</span></a>
+    <button class="card hide" id="cassaBtn" data-go="cassa" style="flex-direction:row;align-items:center;gap:12px;border:none;text-align:left;width:100%"><span style="font-size:26px">💶</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Cassa</span><span class="s12 mut" id="cassaSub">contanti e chiusure</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></button>
     <div class="card hide" id="merceBtn" style="flex-direction:row;gap:8px;padding:12px"><button class="btn k" style="flex:1;height:48px;font-size:15px" data-mz="arrivo">📦 Arrivo merce</button><button class="btn g" style="flex:1;height:48px;font-size:15px" data-mz="ordine">📝 Nuovo ordine</button></div>
     <div class="card hide" id="notBanner" style="background:var(--ink);color:#fff;flex-direction:row;align-items:center;gap:12px"><span style="flex:1;font-size:14px;font-weight:700">Attiva le notifiche per i promemoria di timbratura</span><button class="btn" style="height:40px;font-size:14px;background:var(--lime);color:var(--ink)" id="notBtn">Attiva</button></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:12px">
@@ -249,6 +250,19 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     </div>
   </section>
 
+  <!-- CASSA (solo titolari): dal Foglio MODULO CHIUSURA 2026 + contanti contati -->
+  <section class="view" id="v-cassa">
+    <div class="chips" id="cxGiorni"></div>
+    <div class="card" id="cxGiorno"></div>
+    <div class="card" id="cxSett"></div>
+    <div class="card"><span class="lab">FONDI FISSI · SEMPRE PRESENTI</span>
+      <div class="li"><span>Busta cambio rider</span><b>500,00 €</b></div><div class="li"><span>Cassaforte (moneta, solo Andrea)</span><b>500,00 €</b></div><div class="li"><span>Cassettone</span><b>560,00 €</b></div>
+      <div class="li" style="border:0"><span class="b8">Totale fondi</span><b>1.560,00 €</b></div>
+      <span class="s12 mut">I rider tengono 80,05 € a testa e li restituiscono sempre. Questi soldi non si versano.</span></div>
+    <div class="card"><span class="lab">ULTIMI GIORNI</span><div id="cxLista"></div></div>
+    <span class="s12 mut" style="padding:0 6px" id="cxFonte"></span>
+  </section>
+
   <!-- PROFILO -->
   <section class="view" id="v-profilo">
     <div class="card"><h2 id="pNome"></h2><span class="mut s13" id="pRuolo"></span></div>
@@ -338,7 +352,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   function entra() {
     if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
-    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider'); $('#merceBtn').classList.toggle('hide', !capo());
+    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider'); $('#merceBtn').classList.toggle('hide', !capo()); $('#cassaBtn').classList.toggle('hide', me.r !== 'titolare');
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { if (F) salvaToken().then(statoNotifiche, () => {}); }, 3000);
     sorpresa();
   }
@@ -416,6 +430,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
     if (capo()) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
+    if (me.r === 'titolare') { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
     if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
     if (capo()) {
       on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
@@ -467,7 +482,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   function vai(v) {
     $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
     $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
-    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori' }[v] || '';
+    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Cassa' }[v] || '';
+    if (v === 'cassa') renderCassa();
     if (v === 'profilo') profilo();
     if (v === 'bacheca') renderBacheca();
     if (v === 'gestione') { avviaVerifica(); if (window.Verifica) Verifica.disegna(); }
@@ -698,6 +714,48 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     const aperti = Object.values(ordTutti).filter(o => o.stato === 'inviato').map(o => `<div class="li"><span><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b><br><span class="s12 mut">ordinato il ${dataIt(o.data)} da ${esc(o.creatoDa)} · da ricevere</span></span></div>`).join('');
     $('#arrL').innerHTML = aperti + (l.length ? l.map(o => { const d = dif(o); return `<div class="li" style="align-items:flex-start;padding:8px 0"><span style="flex:1"><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b> <span class="s12 mut">${dataIt(o.data)} · ricevuto da ${esc(o.ricevutoDa || '')}</span>${d.length ? d.map(x => `<br><span class="s12" style="color:var(--rosso)">• ${esc(x)}</span>`).join('') : '<br><span class="s12" style="color:#4a4d00">Tutto come ordinato</span>'}</span></div>`; }).join('') : (aperti ? '' : '<span class="s13 mut">Nessun arrivo negli ultimi 14 giorni.</span>'));
   }
+
+  /* ---------- CASSA (titolari) ---------- */
+  let cassaRep = null, cassaConte = {}, cxSel = null;
+  const eur = x => x == null || isNaN(x) ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const SOGLIA = 5;
+  function giornoCassa(k) { const g = ((cassaRep || {}).giorni || []).find(x => x.data === k) || null; if (!g) return null; const c = cassaConte[k]; return Object.assign({}, g, c && typeof c.contati === 'number' ? { contati: c.contati } : {}); }
+  function tagDiff(d) { if (d == null) return '<span class="s12 mut">—</span>'; const ok = Math.abs(d) <= SOGLIA; return `<span class="s12 b8" style="padding:3px 9px;border-radius:999px;background:${ok ? 'var(--lime2)' : '#fdecea'};color:${ok ? '#4a4d00' : 'var(--rosso)'}">${d > 0 ? '+' : ''}${eur(d)}</span>`; }
+  function renderCassa() {
+    if (!me || me.r !== 'titolare') return;
+    const gg = ((cassaRep || {}).giorni || []).filter(g => g.incasso).sort((a, b) => b.data.localeCompare(a.data));
+    const ieri = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
+    if (gg.length) { const g0 = giornoCassa(gg[0].data); $('#cassaSub').textContent = 'ultimo: ' + dataIt(g0.data) + ' · ' + (g0.contati != null ? 'contati ' + eur(g0.contati) : 'mancano i contanti contati'); }
+    if (!$('#v-cassa').classList.contains('on')) return;
+    if (!gg.length) { $('#cxGiorno').innerHTML = '<span class="s13 mut">Dati in arrivo dal Foglio (ogni 15 minuti).</span>'; return; }
+    if (!cxSel || !gg.find(g => g.data === cxSel)) cxSel = (gg.find(g => g.data === ieri) || gg[0]).data;
+    $('#cxGiorni').innerHTML = gg.slice(0, 10).map(g => `<label style="cursor:pointer;${g.data === cxSel ? 'background:var(--ink);color:#fff' : ''}" data-cx="${g.data}">${dataIt(g.data)}</label>`).join('');
+    const g = giornoCassa(cxSel), dc = g.contati != null && g.contantiAttesi != null ? Math.round((g.contati - g.contantiAttesi) * 100) / 100 : null;
+    const m = (l, v) => `<div style="background:var(--bg);border-radius:14px;padding:8px 10px"><span class="s12 mut" style="display:block">${l}</span><b style="font-size:17px">${eur(v)}</b></div>`;
+    $('#cxGiorno').innerHTML = `<span class="lab">${esc(dataIt(g.data).toUpperCase())}${g.op ? ' · ' + esc(g.op) : ''}</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${m('Incasso', g.incasso)}${m('Bancomat', g.bancomat)}${m('SumUp', g.sumup)}${m('Deliveroo / bonifico', g.deliveroo)}</div>
+      ${g.nonRiscossi ? `<div class="li"><span>Non riscossi (fattura a fine mese)</span><span>${eur(g.nonRiscossi)}</span></div>` : ''}${g.uscite ? `<div class="li"><span>Uscite${g.note ? ' · ' + esc(g.note) : ''}</span><span>${eur(g.uscite)}</span></div>` : ''}
+      <div class="li"><span class="b8">Contanti che dovresti avere</span><b>${eur(g.contantiAttesi)}</b></div>
+      <div class="row" style="gap:8px"><label style="flex:1">Contanti che ho<input id="cxIn" inputmode="decimal" placeholder="0,00" value="${g.contati != null ? String(g.contati).replace('.', ',') : ''}"></label><button class="btn" style="align-self:flex-end;height:46px" id="cxSalva">Salva</button></div>
+      <div class="li"><span>Differenza contanti</span>${tagDiff(dc)}</div>
+      ${dc != null && Math.abs(dc) > SOGLIA ? `<div class="s13 b8" style="color:var(--rosso)">${dc < 0 ? 'Mancano ' + eur(-dc) : 'Ci sono ' + eur(dc) + ' in più'}</div>` : ''}
+      <div class="li" style="border:0"><span>Chiusure casse Z-Menù vs incasso (fatture tolte)</span>${tagDiff(g.diffVera)}</div>`;
+    // settimana: da venerdì (versamento) a oggi
+    const v = new Date(); while (v.getDay() !== 5) v.setDate(v.getDate() - 1); const da = ymd(v), prossimo = new Date(v); prossimo.setDate(prossimo.getDate() + 7);
+    const sett = gg.filter(x => x.data >= da).map(x => giornoCassa(x.data)), att = sett.reduce((a, x) => a + (x.contantiAttesi || 0), 0), con = sett.reduce((a, x) => a + (x.contati || 0), 0), manc = sett.filter(x => x.contati == null).length;
+    $('#cxSett').innerHTML = `<span class="lab">DA VERSARE ${esc(dataIt(ymd(prossimo)).toUpperCase())} · DA ${esc(dataIt(da).toUpperCase())}</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${m('Contanti attesi', att)}${m('Contati', con)}</div>
+      <div class="li" style="border:0"><span>Differenza</span>${manc ? `<span class="s12 mut">manca il conteggio di ${manc} giorn${manc === 1 ? 'o' : 'i'}</span>` : tagDiff(Math.round((con - att) * 100) / 100)}</div>`;
+    $('#cxLista').innerHTML = gg.slice(0, 14).map(x => { const y = giornoCassa(x.data), d = y.contati != null && y.contantiAttesi != null ? Math.round((y.contati - y.contantiAttesi) * 100) / 100 : null; return `<div class="li" data-cx="${x.data}" style="cursor:pointer"><span style="width:72px" class="b8 s13">${esc(dataIt(x.data))}</span><span style="flex:1" class="s13">${eur(y.incasso)}</span>${tagDiff(d)}</div>`; }).join('');
+    $('#cxFonte').textContent = 'Fonte: Foglio "MODULO CHIUSURA 2026" (si aggiorna ogni 15 minuti). Verde = entro ' + SOGLIA + ' €.';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-cx]'); if (b) { cxSel = b.dataset.cx; renderCassa(); scrollTo(0, 0); } });
+  document.addEventListener('click', async e => {
+    if (!e.target.closest('#cxSalva') || !F) return;
+    const raw = $('#cxIn').value.replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'), val = Math.round(Number(raw) * 100) / 100;
+    if (!raw || isNaN(val)) return toast('Scrivi un importo, es. 585,00', 1);
+    try { await F.fs.setDoc(F.fs.doc(F.db, 'cassa', cxSel), { contati: val, chi: me.nome, agg: Date.now() }); tic(true); toast('Contanti salvati'); } catch (x) { toast('Non salvato', 1); }
+  });
 
   /* ---------- GESTIONE ---------- */
   function renderGestione() {

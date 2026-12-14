@@ -210,5 +210,7 @@ service cloud.firestore {
 
     // report settimanali: li scrive lo script, li vedono i titolari
     match /report/{id} { allow read: if tit(); }
+    // cassa: i contanti contati da Andrea e Meris, giorno per giorno (id = aaaa-mm-gg)
+    match /cassa/{d} { allow read, write: if tit(); }
   }
 }
