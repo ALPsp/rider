@@ -18,7 +18,7 @@ window.Verifica = (function () {
   function ascolta() {
     stop.forEach(f => f()); stop = [];
     const { fs, db } = A.F(), da = mese + '-01', a = mese + '-31';
-    stop.push(fs.onSnapshot(fs.query(fs.collection(db, 'timbrature'), fs.where('data', '>=', da), fs.where('data', '<=', a)), s => { timb = s.docs.map(d => d.data()).sort((x, y) => x.ms - y.ms); disegna(); }));
+    stop.push(fs.onSnapshot(fs.query(fs.collection(db, 'timbrature'), fs.where('data', '>=', da), fs.where('data', '<=', a)), s => { timb = s.docs.map(d => d.data()).filter(x => !x.prova && x.r !== 'titolare').sort((x, y) => x.ms - y.ms); disegna(); }));
     stop.push(fs.onSnapshot(fs.query(fs.collection(db, 'richieste'), fs.where('stato', 'in', ['confermata', 'vista'])), s => { rich = s.docs.map(d => d.data()); disegna(); }));
     stop.push(fs.onSnapshot(fs.query(fs.collection(db, 'verifiche'), fs.where('mese', '==', mese)), s => { dec = {}; s.forEach(d => { dec[d.id] = d.data(); }); disegna(); }));
   }

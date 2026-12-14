@@ -60,7 +60,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
   Eccezioni → `staffEccezioni/<aaaa-mm-gg>` (chiuso, speciali = JSON {nome: "orario" | "+orario in più" | "" riposo}). Si modificano dall'app (Gestione, solo titolari); il Foglio è una copia.
 - Altro su Firebase: `timbrature`, `mansioni`, `spunte`, `fotoMansioni` (→ Drive "ALP HUB – Foto mansioni"), `push/<nome>` (token notifiche).
 - Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub3`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min, `hubPromemoria` ogni minuto). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
-- Regole: raggio GPS 50 m, tieni premuto 4 s, posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
+- Regole: raggio GPS 50 m, tieni premuto 2 s (con vibrazione), posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
 
 ## Database unico 2027

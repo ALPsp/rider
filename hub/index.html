@@ -124,7 +124,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       </div>
       <div class="ring">
         <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="68" fill="none" stroke="#f4f6cc" stroke-width="10"/><circle id="arc" cx="74" cy="74" r="68" fill="none" stroke="#cbd300" stroke-width="10" stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"/></svg>
-        <button class="tb" id="tb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span class="l" id="tbL">Timbra</span><span class="h" id="tbH">tieni premuto 4 s</span></button>
+        <button class="tb" id="tb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span class="l" id="tbL">Timbra</span><span class="h" id="tbH">tieni premuto 2 s</span></button>
       </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:8px">
@@ -137,6 +137,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       <div class="bar"><i id="mBar" style="width:3%"></i></div>
       <div id="mBreve"></div>
     </div>
+    <a href="../manuale/" class="card" style="flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c42a23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6M9 12h4"/></svg><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Formazione</span><span class="s12 mut">Manuale e quiz per imparare le app</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></a>
   </section>
 
   <!-- MANSIONI -->
@@ -186,6 +187,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <section class="view" id="v-gestione">
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
+    <div class="card titolare-only"><div class="row sp"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
     <div class="card titolare-only">
       <div class="row sp"><h2>Verifica presenze</h2><span class="b8 mut s13" id="vN"></span></div>
@@ -244,7 +246,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 <script>
 (function () {
   'use strict';
-  const PIZZERIA = [45.6860723, 9.7990781], RAGGIO = 50, HOLD = 4000;
+  const PIZZERIA = [45.6860723, 9.7990781], RAGGIO = 50, HOLD = 2000;
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   const GG = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'], GGL = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -278,7 +280,14 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
 
   /* ---------- tocchi solidi: tic sonoro e vibrazione (dove il telefono la permette) ---------- */
-  let AC = null;
+  let AC = null, APT = null;
+  function vibra(ms) {
+    if (navigator.vibrate) { navigator.vibrate(ms); return; }
+    try {                                                        // iPhone: Safari non ha vibrate, ma l'interruttore "switch" dà un colpetto aptico
+      if (!APT) { APT = document.createElement('label'); APT.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; APT.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(APT); }
+      APT.click();
+    } catch (e) {}
+  }
   function tic(forte) {
     try {
       if (navigator.vibrate) navigator.vibrate(forte ? 25 : 8);
@@ -370,7 +379,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     if (!F || !me) return;
     stop.forEach(f => f()); stop = [];
     const { fs, db } = F, q = (c, ...w) => fs.query(fs.collection(db, c), ...w), on = (qq, cb) => stop.push(fs.onSnapshot(qq, cb, e => console.log(e)));
-    if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); }); calcolaTurni(); renderOrariEd(); if (window.Verifica) Verifica.disegna(); });
+    if (me.r === 'titolare') on(fs.collection(db, 'staffOrari'), s => { orari = {}; s.forEach(d => { orari[d.id] = d.data(); });
+      if (!s.metadata.fromCache) ['Andrea Colnago', 'Meris Bertuletti'].forEach(n => { if (!orari[n]) { const o = {}; ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'].forEach(g => { o[g] = '18:00-22:00'; }); orari[n] = o; fs.setDoc(fs.doc(db, 'staffOrari', n), o).catch(() => {}); } }); calcolaTurni(); renderOrariEd(); if (window.Verifica) Verifica.disegna(); });
     else on(fs.doc(db, 'staffOrari', me.nome), d => { orari = d.exists() ? { [me.nome]: d.data() } : {}; calcolaTurni(); });
     on(q('richieste', fs.where('nome', '==', me.nome)), s => { rMie = {}; s.forEach(d => { rMie[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
     on(q('richieste', fs.where('sostituto', '==', me.nome)), s => { rSost = {}; s.forEach(d => { rSost[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
@@ -449,7 +459,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#turnoRuolo').textContent = (t && t.note) || RUOLI[me.r] || '';
     const ult = timbr[timbr.length - 1], dentro = ult && ult.tipo === 'entrata';
     $('#tb').classList.toggle('out', !!dentro);
-    $('#tbL').textContent = dentro ? 'Esci' : 'Timbra'; $('#tbH').textContent = 'tieni premuto 4 s';
+    $('#tbL').textContent = dentro ? 'Esci' : 'Timbra'; $('#tbH').textContent = 'tieni premuto 2 s';
     $('#gpsTxt').innerHTML = dentro ? `<i class="dot"></i><span>Entrata alle ${hm(new Date(ult.ms))}</span>` : (ult ? `<i class="dot no"></i><span>Uscita alle ${hm(new Date(ult.ms))}</span>` : '<i class="dot"></i><span>La posizione si legge solo quando timbri</span>');
   }
   function giorni(n) { const out = [], d = new Date(); d.setDate(d.getDate() - 1); for (let i = 0; i < n; i++) { out.push(new Date(d)); d.setDate(d.getDate() + 1); } return out; }
@@ -513,7 +523,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     } catch (e) { toast('Foto non inviata: riprova', 1); }
   };
 
-  /* ---------- TIMBRATURA: tieni premuto 4 secondi ---------- */
+  /* ---------- TIMBRATURA: tieni premuto 2 secondi ---------- */
   let hold = null, posP = null;
   const arc = $('#arc'), C = 427.3;
   function posizione() {
@@ -523,28 +533,29 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   function inizio(e) {
     e.preventDefault(); if (hold) return;
     posP = posizione(); posP.catch(() => {});             // il GPS parte subito, mentre tiene premuto
-    const t0 = performance.now();
-    if (navigator.vibrate) navigator.vibrate(10);
+    const t0 = performance.now(); let ultV = 0;
+    vibra(15);
     hold = requestAnimationFrame(function tick(t) {
       const p = Math.min(1, (t - t0) / HOLD);
-      arc.style.strokeDashoffset = C * (1 - p); $('#tbH').textContent = Math.ceil((1 - p) * 4) + ' s';
+      if (t - ultV > 180) { ultV = t; vibra(12); }               // vibra mentre tiene premuto
+      arc.style.strokeDashoffset = C * (1 - p); $('#tbH').textContent = Math.ceil((1 - p) * 2) + ' s';
       if (p >= 1) { hold = null; fine(true); timbra(); } else hold = requestAnimationFrame(tick);
     });
   }
-  function fine(fatto) { if (hold) cancelAnimationFrame(hold); hold = null; if (!fatto) { arc.style.strokeDashoffset = C; $('#tbH').textContent = 'tieni premuto 4 s'; } }
+  function fine(fatto) { if (hold) cancelAnimationFrame(hold); hold = null; if (!fatto) { arc.style.strokeDashoffset = C; $('#tbH').textContent = 'tieni premuto 2 s'; } }
   const tb = $('#tb');
   tb.addEventListener('pointerdown', inizio); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => tb.addEventListener(ev, () => { if (hold) fine(false); }));
   tb.addEventListener('contextmenu', e => e.preventDefault());
 
   async function timbra() {
-    if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]); else { vibra(); setTimeout(vibra, 120); }
     $('#tbH').textContent = 'controllo GPS…';
     let c; const libero = me.r === 'titolare';          // titolari: timbrano sempre, senza limite GPS (per le prove)
     try { c = await posP; } catch (e) { if (!libero) { arc.style.strokeDashoffset = C; renderTurno(); return toast(e && e.code === 1 ? 'Consenti la posizione per timbrare (Impostazioni › Safari › Posizione)' : 'GPS non disponibile: riprova all\'aperto', 1); } c = { latitude: null, longitude: null, accuracy: null }; }
     const dist = c.latitude == null ? -1 : metri(PIZZERIA, [c.latitude, c.longitude]), acc = Math.round(c.accuracy || 0);
     if (!libero && dist > RAGGIO && dist - Math.min(acc, 40) > RAGGIO) { arc.style.strokeDashoffset = C; renderTurno(); return toast(`Sei a ${dist} m dalla pizzeria: per timbrare devi essere qui`, 1); }
     const ult = timbr[timbr.length - 1], tipo = ult && ult.tipo === 'entrata' ? 'uscita' : 'entrata', now = Date.now();
-    const doc = { nome: me.nome, r: me.r, tipo, quando: F.fs.serverTimestamp(), ms: now, agg: now, data: oggi(), lat: c.latitude, lng: c.longitude, acc, dist, off: !navigator.onLine };
+    const doc = { nome: me.nome, r: me.r, prova: me.r === 'titolare', tipo, quando: F.fs.serverTimestamp(), ms: now, agg: now, data: oggi(), lat: c.latitude, lng: c.longitude, acc, dist, off: !navigator.onLine };
     timbr.push(Object.assign({}, doc)); tic(true); renderTurno();                      // subito a schermo
     F.fs.addDoc(F.fs.collection(F.db, 'timbrature'), doc).catch(() => { timbr.pop(); renderTurno(); toast('Timbratura non salvata: riprova', 1); });
     $('#tbL').textContent = tipo === 'entrata' ? 'Entrata ' + hm(new Date(now)) : 'Uscita ' + hm(new Date(now));
@@ -570,6 +581,16 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       out.push(`<div class="li"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc(nome)} · entro le ${esc(m.entro)}</span></span></div>`);
     }));
     $('#nonFatte').innerHTML = out.length ? out.join('') : '<span class="s13 mut">Tutto in regola.</span>';
+    if (me.r === 'titolare') {                                  // titolari: tutte le mansioni di tutti, man mano che le spuntano
+      const sp = Object.values(tutteSpunte).sort((a, b) => b.ms - a.ms);
+      $('#dirN').textContent = sp.length + ' fatte oggi';
+      $('#dirPers').innerHTML = Object.keys(ult).filter(n => ult[n].r !== 'titolare').map(nome => {
+        const mie = Object.values(mansioni).filter(m => m.attiva !== false && (m.giorni || []).indexOf(dow) >= 0 && (m.fascia === 'sempre' || m.fascia === f) && ((m.ruoli || []).indexOf('tutti') >= 0 || (m.ruoli || []).indexOf(ult[nome].r) >= 0));
+        const fatte = mie.filter(m => tutteSpunte[oggi() + '__' + nome + '__' + m.id]).length;
+        return `<div class="li"><span class="b8">${esc(nome)}</span><span class="s13 mut">${fatte} di ${mie.length}${ult[nome].tipo === 'uscita' ? ' · uscito' : ''}</span></div>`;
+      }).join('') || '<span class="s13 mut">Nessun dipendente ha timbrato oggi.</span>';
+      $('#dirLista').innerHTML = sp.length ? sp.slice(0, 40).map(x => `<div class="li"><span><b>${esc(x.titolo || '')}</b><br><span class="s12 mut">${esc(x.nome)}${x.foto ? ' · 📷 foto' : ''}</span></span><span class="s13 b8">${hm(new Date(x.ms))}</span></div>`).join('') : '<span class="s13 mut">Ancora nessuna spunta oggi.</span>';
+    }
     renderElenco();
   }
   function renderElenco() {
