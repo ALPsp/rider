@@ -64,5 +64,5 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
 
 ## Database unico 2027
-- Mappa di tutte le raccolte, chi legge e chi scrive: `DATABASE.md`. Bozza regole: `script/firestore-2027.rules` (NON pubblicata: pubblicarla solo con ok di Andrea).
+- Mappa di tutte le raccolte, chi legge e chi scrive: `DATABASE.md`. Regole online = `script/firestore.rules` (pubblicate il 14/12/2026; `firestore-2027.rules` è la stessa versione). Console: /u/1/ (account amolapizzadiandrea), editor CodeMirror: `document.querySelector('.cm-content').cmView.view`.
 - Prezzi, costi, fatture in raccolte separate visibili solo ai titolari. Food cost oggi nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (id 1qus5JtV4pdLXR4Q-IirQAJXwO98Ye9cnR9R7Gz-XeyU).

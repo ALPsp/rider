@@ -92,8 +92,8 @@ Il report parte ogni lunedì alle 7:00 via email ad amolapizzadiandrea (Andrea e
 ---
 
 ## Ordine dei lavori
-1. Questa mappa + bozza regole (`script/firestore-2027.rules`) — **fatto, non pubblicato**.
-2. Pubblicare le regole nella console Firebase (solo con ok di Andrea).
+1. Questa mappa + regole — **fatto**.
+2. Regole pubblicate nella console Firebase il 14/12/2026 (ok di Andrea). `script/firestore.rules` = regole online.
 3. Caricare articoli, fornitori, prezzi e ricette dal Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027".
 4. Modulo fornitori nell'hub (bolle + ordini su WhatsApp), poi spegnere il vecchio hub Apps Script.
 5. Menù da Z-Menù in `prodotti`.
