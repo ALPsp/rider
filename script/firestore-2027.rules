@@ -104,7 +104,7 @@ service cloud.firestore {
       allow read: if staff() && (capo() || resource.data.nome == chi());
       allow create: if staff() && request.resource.data.nome == chi()
         && request.resource.data.tipo in ['entrata', 'uscita']
-        && request.resource.data.keys().hasOnly(['nome', 'r', 'tipo', 'quando', 'ms', 'agg', 'data', 'lat', 'lng', 'acc', 'dist', 'off'])
+        && request.resource.data.keys().hasOnly(['nome', 'r', 'tipo', 'quando', 'ms', 'agg', 'data', 'lat', 'lng', 'acc', 'dist', 'off', 'prova'])
         && request.resource.data.quando == request.time;
     }
     match /mansioni/{id} {
