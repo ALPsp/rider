@@ -790,3 +790,81 @@ function hubPulisciProve() {
   });
   console.log('Dati di prova tolti: ' + n);
 }
+
+/* ===== DATABASE UNICO 2027 =====
+   Carica nel database fornitori, articoli, codici, prezzi, elenco per gli ordini, prodotti, ricette e food cost
+   dal Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027". Si può rilanciare: sovrascrive gli stessi documenti. */
+const DB27_FOGLIO = '1qus5JtV4pdLXR4Q-IirQAJXwO98Ye9cnR9R7Gz-XeyU';
+const DB27_FORNITORI = {
+  'LAURA CATERING': ['laura-catering', 'Laura Catering', 'domenica, martedì e giovedì sera', 'lunedì, mercoledì e venerdì'],
+  'SANTORIELLO': ['santoriello', 'Santoriello', 'il giorno prima', 'mercoledì e venerdì'],
+  'SILVAGEL': ['silvagel', 'Silvagel', 'il giorno prima', 'mercoledì e venerdì'],
+  'CARTOROBICA': ['cartorobica', 'Cartorobica', '', ''],
+  'EREDI PULIZIA': ['eredi-pulizia', 'Eredi pulizia', '', ''],
+  'VISMARA': ['vismara', 'Vismara', 'il giorno prima', 'mercoledì e sabato'],
+  'METRO': ['metro', 'Metro', '', ''],
+  'AMAZON': ['amazon', 'Amazon', '', '']
+};
+function db27Slug_(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function db27Num_(v) { return (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v); }
+/** Scrive tanti documenti insieme (400 per volta). Ritorna quanti ne ha scritti. */
+function db27Commit_(docs) {
+  const base = 'projects/' + FB_PROGETTO + '/databases/(default)/documents';
+  const ora = new Date().toISOString(); let ok = 0;
+  for (let i = 0; i < docs.length; i += 400) {
+    const writes = docs.slice(i, i + 400).map(function (d) {
+      return { update: { name: base + '/' + d[0], fields: fbEnc_(Object.assign({}, d[1], { agg: ora })).mapValue.fields } };
+    });
+    const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + base + ':commit', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ writes: writes })
+    });
+    if (r.getResponseCode() >= 300) { console.log('ERRORE ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 500)); break; }
+    ok += writes.length;
+  }
+  return ok;
+}
+function carica2027() {
+  const ss = SpreadsheetApp.openById(DB27_FOGLIO), docs = [], conta = { fornitori: 0, articoli: 0, prezzi: 0, prodotti: 0 };
+  Object.keys(DB27_FORNITORI).forEach(function (tab) {
+    const f = DB27_FORNITORI[tab], sh = ss.getSheetByName(tab);
+    if (!sh) { console.log('Manca la scheda ' + tab); return; }
+    docs.push(['fornitori/' + f[0], { nome: f[1], giorniOrdine: f[2], giorniConsegna: f[3], scheda: tab }]); conta.fornitori++;
+    const v = sh.getDataRange().getValues(), righe = [];
+    for (let r = 1; r < v.length; r++) {
+      const x = v[r], nome = String(x[0] || '').trim();
+      if (!nome) continue;
+      const id = db27Slug_(nome + '-' + f[0]);
+      const art = { nome: nome, fornitore: f[0], formato: String(x[1] || ''), scortaMin: db27Num_(x[2]), scortaWeekend: db27Num_(x[3]),
+        contenuto: String(x[4] || ''), note: String(x[5] || ''), attivo: true };
+      docs.push(['articoli/' + id, art]); conta.articoli++;
+      righe.push({ id: id, nome: nome, formato: art.formato, contenuto: art.contenuto });
+      if (x.length > 6 && x[6]) docs.push(['codiciFornitore/' + id, { articolo: id, fornitore: f[0], codice: String(x[6]), nomeFornitore: String(x[7] || ''), abbinamento: String(x[10] || '') }]);
+      if (x.length > 8 && db27Num_(x[8]) !== null) {
+        docs.push(['prezzi/' + id + '-20261214', { articolo: id, fornitore: f[0], prezzo: db27Num_(x[8]), per: String(x[9] || ''),
+          fonte: 'listino + fatture ottobre 2026', valido: '2026-12-14', nota: String(x[10] || '') }]); conta.prezzi++;
+      }
+    }
+    docs.push(['catalogoOrdini/' + f[0], { fornitore: f[1], righe: righe }]);
+  });
+  const costi = {};
+  ss.getSheetByName('FC INGREDIENTI').getDataRange().getValues().slice(1).forEach(function (x) {
+    if (x[0]) costi[String(x[0])] = { fornitore: String(x[1] || ''), codice: String(x[2] || ''), costo: db27Num_(x[3]), unita: String(x[4] || ''), fonte: String(x[5] || '') };
+  });
+  docs.push(['foodCost/_INGREDIENTI', { ingredienti: costi }]);
+  const ric = {};
+  ss.getSheetByName('FC RICETTE').getDataRange().getValues().slice(1).forEach(function (x) {
+    if (!x[0] || !x[1]) return;
+    (ric[x[0]] = ric[x[0]] || []).push({ ingrediente: String(x[1]), quantita: db27Num_(x[2]) });
+  });
+  ss.getSheetByName('FOOD COST').getDataRange().getValues().slice(1).forEach(function (x) {
+    if (!x[1]) return;
+    const id = db27Slug_(x[1]);
+    docs.push(['prodotti/' + id, { nome: String(x[1]), categoria: String(x[0]), prezzo: db27Num_(x[2]), attivo: true }]); conta.prodotti++;
+    docs.push(['ricette/' + id, { prodotto: String(x[1]), righe: ric[x[1]] || [] }]);
+    docs.push(['foodCost/' + id, { prodotto: String(x[1]), prezzo: db27Num_(x[2]), costo: db27Num_(x[4]) || 0, foodCostPerc: db27Num_(x[5]) || 0,
+      ingredientiSenzaPrezzo: db27Num_(x[6]) || 0, calcolato: Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd') }]);
+  });
+  const n = db27Commit_(docs);
+  console.log('Scritti ' + n + ' documenti su ' + docs.length + ' · ' + JSON.stringify(conta));
+}
