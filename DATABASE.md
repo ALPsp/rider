@@ -1,0 +1,99 @@
+# Database unico di Amo la Pizza — mappa (bozza 14/12/2026)
+
+Un solo database in tempo reale: **Firebase Firestore, progetto `alp-hub-9cfb0`**.
+Tutte le app (ALP HUB staff, app rider, centrale cassa, poi cassa iPad e app clienti) leggono e scrivono qui.
+Ogni schermata scrive prima sul telefono (cache locale) e sincronizza in sottofondo: **tutto istantaneo**.
+
+Regole decise da Andrea:
+- **Login unico, graduale**: un PIN per persona per hub, rider e cassa; i vecchi PIN restano validi finché non è passato tutto.
+- **Articoli con nomi nostri** + abbinamento ai codici di ogni fornitore (si confrontano i prezzi tra fornitori).
+- **Fogli Google = copia di backup notturna** (leggibile), il database comanda.
+- **Foto di bolle e fatture su Drive** (amolapizzadiandrea), nel database solo il link.
+- **Prezzi e costi li vedono solo i titolari** (Andrea, Meris). Per questo i prezzi stanno in raccolte separate:
+  Firestore non può nascondere un singolo campo, può solo vietare una raccolta intera.
+
+Legenda accessi: **T** = titolari · **R** = responsabili · **C** = cassieri · **D** = rider · **tutti** = chiunque ha fatto l'accesso · **script** = solo lo script Google.
+
+---
+
+## 1. Persone e accessi
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `persone/{id}` *(nuova)* | anagrafica unica: nome, ruoli `[titolare, responsabile, cassiere, rider, pizzaiolo, cucina]`, attivo, telefono, data assunzione | T, R (solo nome e ruoli) | T |
+| `sessioni/{uid}` *(nuova, sostituirà `accessi` e `staffAccessi`)* | telefono abilitato dopo nome + PIN: persona, ruoli | il telefono stesso | script |
+| `accessi/{uid}` *(esistente, app rider/centrale)* | resta finché le app rider e centrale non usano `sessioni` | il telefono stesso | script |
+| `staffAccessi/{uid}` *(esistente, hub)* | resta finché l'hub non usa `sessioni` | il telefono stesso | script |
+| `push/{nome}` *(esistente)* | token notifiche | — | la persona |
+
+I PIN **non** stanno nel database: restano nel Foglio "ALP HUB – Dipendenti" e li controlla lo script.
+
+## 2. Staff (esistenti, invariate)
+
+`staffOrari`, `staffEccezioni`, `timbrature`, `mansioni`, `spunte`, `fotoMansioni`, `richieste`, `messaggi`, `verifiche`.
+Vedi CLAUDE.md, sezione ALP HUB.
+
+## 3. Rider e consegne (esistenti, invariate)
+
+`consegne`, `giri`, `turni`, `versamenti`, `rider`, `km`, `posizioni`, `scambi`, `foto`, `indirizzi`, `config`, `segreti`, `quiz`, `stato`, `hub`.
+
+## 4. Fornitori, articoli, ordini, bolle *(nuove)*
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `fornitori/{id}` | nome, WhatsApp, giorni d'ordine e di consegna, note (es. Laura: ordine dom-mar-gio sera, consegna lun-mer-ven) | tutti | T |
+| `articoli/{id}` | catalogo unico della merce con **nomi nostri**: nome, categoria, unità (KG/PZ/LT), contenuto confezione, fornitore abituale, scorta minima, scorta weekend (ven-dom), attivo. **Senza prezzi** | tutti | T |
+| `codiciFornitore/{id}` | abbinamento articolo ↔ codice del fornitore (es. FIOR DI LATTE = Laura FSMSFILA0200) | T | T |
+| `prezzi/{id}` | prezzo per articolo e fornitore: prezzo listino, sconti, netto, valido dal, fonte (listino / fattura). Lo storico resta: un documento per ogni cambio | T | T, script |
+| `ordiniFornitori/{id}` | fornitore, data, chi lo prepara, righe `{articolo, quantità}`, stato (bozza → inviato su WhatsApp → arrivato), testo del messaggio | T, R | T, R (Marco, Mattia, Michela, Antonello) |
+| `bolle/{id}` | fornitore, data e numero DDT (letti dalla foto), chi l'ha caricata, foto (link Drive), righe lette `{articolo, quantità}`, ordine collegato, esito controllo (mancanze, doppioni) | T; R solo le proprie | T, R (caricano) , script (lettura foto) |
+| `fatture/{id}` | fornitore, numero, data, totale, bolle collegate, righe con prezzi, **controllo prezzi** (pagato vs listino) | T | T, script |
+
+Flusso: **ordine** (cosa manca rispetto alla scorta) → **bolla** (cosa è arrivato) → **fattura** (quanto l'abbiamo pagato) → **prezzi** e **magazzino** si aggiornano da soli.
+
+## 5. Prodotti, ricette, food cost *(nuove)*
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `prodotti/{id}` | il menù unico: codice Z-Menù, nome, categoria, descrizione, allergeni, prezzo, prezzo nel menù, varianti, attivo, foto | tutti (anche app clienti) | T |
+| `ricette/{prodottoId}` | righe `{articolo, grammi o pezzi}`; base impasto: 1 kg farina, 600 g acqua, 30 g olio, 30 g sale, 3 g lievito | T, R | T |
+| `foodCost/{prodottoId}` | calcolato: costo ingredienti, food cost %, data calcolo | T | script |
+
+Il food cost oggi è nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (schede FOOD COST, FC RICETTE, FC INGREDIENTI):
+quando si passa al database, quel Foglio diventa la copia di backup.
+
+## 6. Magazzino *(nuove)*
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `giacenze/{articoloId}` | quantità in casa, ultimo aggiornamento | T, R | script, T |
+| `movimenti/{id}` | articolo, tipo (carico da bolla / scarico da vendita tramite ricetta / inventario / scarto), quantità, riferimento, chi, quando | T | script, T, R (inventario e scarto) |
+
+## 7. Vendite e clienti *(predisposte, per cassa iPad e app clienti)*
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `comande/{id}` | canale (banco, tavolo, asporto, domicilio, app), righe, totale, "PER LE", cliente, stato, numero scontrino fiscale (Z-Menù o Epson) | T, R, C | C, T, app clienti |
+| `clienti/{id}` | dati del cliente, indirizzi, punti | T (e il cliente stesso) | cliente, T |
+| `tavoli/{id}` | stato dei tavoli e prenotazioni | T, R, C | C, T |
+
+Il fiscale fa fede per i **totali**; statistiche e dettagli vengono da `comande`, con controllo incrociato.
+
+## 8. Report *(nuove)*
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `report/{aaaa-Wnn}` | report settimanale: ore timbrate vs turni, ritardi e straordinari, mansioni non fatte, km rider, incassi vs obiettivi | T | script |
+
+Il report parte ogni lunedì alle 7:00 via email ad amolapizzadiandrea (Andrea e Meris) ed è visibile nella dashboard dei titolari.
+
+---
+
+## Ordine dei lavori
+1. Questa mappa + bozza regole (`script/firestore-2027.rules`) — **fatto, non pubblicato**.
+2. Pubblicare le regole nella console Firebase (solo con ok di Andrea).
+3. Caricare articoli, fornitori, prezzi e ricette dal Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027".
+4. Modulo fornitori nell'hub (bolle + ordini su WhatsApp), poi spegnere il vecchio hub Apps Script.
+5. Menù da Z-Menù in `prodotti`.
+6. Dashboard titolari + report del lunedì.
+7. Più avanti: mansionari completi, cassa iPad, app clienti, magazzino in tempo reale.

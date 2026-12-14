@@ -62,3 +62,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Script: sezione "ALP HUB" in fondo a `script/Sync.gs` (`installaHub3`, `hubNomi`, `hubAccedi`, trigger `hubOrario` ogni 15 min, `hubPromemoria` ogni minuto). Regole in `script/firestore.rules` (da pubblicare nella console Firebase).
 - Regole: raggio GPS 50 m, tieni premuto 4 s, posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
+
+## Database unico 2027
+- Mappa di tutte le raccolte, chi legge e chi scrive: `DATABASE.md`. Bozza regole: `script/firestore-2027.rules` (NON pubblicata: pubblicarla solo con ok di Andrea).
+- Prezzi, costi, fatture in raccolte separate visibili solo ai titolari. Food cost oggi nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (id 1qus5JtV4pdLXR4Q-IirQAJXwO98Ye9cnR9R7Gz-XeyU).

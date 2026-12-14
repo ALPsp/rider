@@ -1,0 +1,212 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // "accessi" lo scrive solo lo script Google, dopo aver controllato il PIN
+    function acc() { return get(/databases/$(db)/documents/accessi/$(request.auth.uid)).data; }
+    function dentro() { return request.auth != null && exists(/databases/$(db)/documents/accessi/$(request.auth.uid)); }
+    function hub() { return dentro() && acc().ruolo == 'hub'; }
+    function rider() { return dentro() && acc().ruolo == 'rider'; }
+    function io() { return acc().nome; }
+    function sono(nome) { return rider() && io() == nome; }
+    function scambioPerMe(id) {
+      return exists(/databases/$(db)/documents/scambi/$(id)) && get(/databases/$(db)/documents/scambi/$(id)).data.a == io();
+    }
+
+    // quiz del manuale: chiunque apra il manuale può salvare il SUO punteggio; lo leggono solo i responsabili
+    match /quiz/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['nome', 'quiz', 'punti', 'totale', 'sbagliate', 'quando'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
+        && request.resource.data.quiz in ['rider', 'cassa', 'responsabili']
+        && request.resource.data.punti is int && request.resource.data.totale is int
+        && request.resource.data.sbagliate is list && request.resource.data.sbagliate.size() <= 50;
+      allow read: if dentro() && (io() == 'Andrea' || io() == 'Meris Bertuletti');
+    }
+
+    // archivio comune degli indirizzi già trovati sulla mappa (vale per tutti i dispositivi)
+    match /indirizzi/{k} {
+      allow read: if dentro();
+      allow create, update: if dentro() && request.resource.data.keys().hasOnly(['lat', 'lng', 'q', 't'])
+        && request.resource.data.lat is number && request.resource.data.lng is number && request.resource.data.q is string;
+    }
+
+    match /accessi/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+    // versione precedente dell'app (resta finché non si spegne)
+    match /stato/{nome} { allow read: if hub() || sono(nome); }
+    match /hub/{doc} { allow read: if hub(); }
+
+    match /config/{d} { allow read: if dentro(); }
+    match /segreti/{d} { allow read: if dentro(); allow write: if hub(); }
+
+    match /consegne/{id} {
+      allow read: if hub() || (rider() && (resource.data.rider == io() || scambioPerMe(id)));
+      allow create: if hub() || (rider() && request.resource.data.rider == io());
+      allow delete: if hub();
+      allow update: if hub() || (rider()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'giro', 'n', 'nFatto', 'partita', 'consegnata', 'agg', 'rider', 'storia'])
+        && ((resource.data.rider == io() && request.resource.data.rider == io())
+            || (scambioPerMe(id) && request.resource.data.rider == io())));
+    }
+    match /giri/{id} {
+      allow read: if hub() || (rider() && resource.data.rider == io());
+      allow create, update: if hub() || (rider() && request.resource.data.rider == io());
+    }
+    match /turni/{id} {
+      allow read: if hub() || (rider() && resource.data.rider == io());
+      allow create, update: if hub() || (rider() && request.resource.data.rider == io());
+    }
+    match /versamenti/{id} {
+      allow read: if hub() || (rider() && resource.data.rider == io());
+      allow create: if hub() || (rider() && request.resource.data.rider == io() && request.resource.data.stato == 'attesa');
+      allow update, delete: if hub();
+    }
+    match /rider/{nome} {
+      allow read: if dentro();
+      allow write: if hub() || sono(nome);
+    }
+    match /km/{chi} {
+      allow read: if dentro();
+      allow write: if hub() || sono(chi) || (rider() && chi == 'FURGONE');
+    }
+    match /foto/{id} {
+      allow read: if hub();
+      allow create: if rider() && request.resource.data.rider == io() && request.resource.data.img is string;
+      allow delete: if hub();
+    }
+    match /scambi/{id} {
+      allow read: if hub() || (rider() && (resource.data.a == io() || resource.data.da == io()));
+      allow create: if rider() && request.resource.data.da == io();
+      allow delete: if hub() || (rider() && (resource.data.a == io() || resource.data.da == io()));
+    }
+    match /posizioni/{nome} {
+      allow read: if hub() || sono(nome);
+      allow write: if sono(nome)
+        && request.resource.data.keys().hasOnly(['lat', 'lng', 'acc', 'ora', 'giro', 'dir'])
+        && request.resource.data.lat is number && request.resource.data.lng is number;
+    }
+    // ===== ALP HUB (staff): staffAccessi lo scrive solo lo script Google dopo nome + PIN =====
+    function sa() { return get(/databases/$(db)/documents/staffAccessi/$(request.auth.uid)).data; }
+    function staff() { return request.auth != null && exists(/databases/$(db)/documents/staffAccessi/$(request.auth.uid)); }
+    function chi() { return sa().nome; }
+    function titolare() { return staff() && sa().r == 'titolare'; }
+    function capo() { return staff() && (sa().r == 'titolare' || sa().r == 'responsabile'); }
+
+    match /staffAccessi/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+    match /staffOrari/{nome} {
+      allow read: if staff() && (capo() || nome == chi());
+      allow write: if titolare();
+    }
+    match /staffEccezioni/{giorno} {
+      allow read: if staff();
+      allow write: if titolare();
+    }
+    match /timbrature/{id} {
+      allow read: if staff() && (capo() || resource.data.nome == chi());
+      allow create: if staff() && request.resource.data.nome == chi()
+        && request.resource.data.tipo in ['entrata', 'uscita']
+        && request.resource.data.keys().hasOnly(['nome', 'r', 'tipo', 'quando', 'ms', 'agg', 'data', 'lat', 'lng', 'acc', 'dist', 'off'])
+        && request.resource.data.quando == request.time;
+    }
+    match /mansioni/{id} {
+      allow read: if staff();
+      allow write: if titolare();
+    }
+    match /spunte/{id} {
+      allow read: if staff() && (capo() || resource.data.nome == chi());
+      allow create: if staff() && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
+      allow delete: if staff() && (titolare() || resource.data.nome == chi());
+    }
+    // richieste: cambio turno, ferie, permesso, malattia (la malattia la vedono solo il dipendente e i titolari)
+    match /richieste/{id} {
+      allow read: if staff() && (titolare() || resource.data.nome == chi() || resource.data.get('sostituto', '') == chi()
+        || (capo() && resource.data.stato in ['attesa_resp', 'attesa_titolare', 'confermata', 'rifiutata', 'annullata']));
+      allow create: if staff() && request.resource.data.nome == chi()
+        && request.resource.data.tipo in ['cambio', 'ferie', 'permesso', 'malattia']
+        && request.resource.data.stato == (request.resource.data.tipo == 'cambio' ? 'attesa_sostituto' : (request.resource.data.tipo == 'malattia' ? 'segnalata' : 'attesa_resp'))
+        && (!('img' in request.resource.data) || request.resource.data.img.size() < 900000);
+      allow update: if staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'storia', 'agg'])
+        && (titolare()
+          || (capo() && resource.data.tipo != 'malattia' && resource.data.stato == 'attesa_resp' && request.resource.data.stato in ['attesa_titolare', 'rifiutata'])
+          || (resource.data.get('sostituto', '') == chi() && resource.data.stato == 'attesa_sostituto' && request.resource.data.stato in ['attesa_resp', 'rifiutata'])
+          || (resource.data.nome == chi() && resource.data.stato in ['attesa_sostituto', 'attesa_resp', 'attesa_titolare'] && request.resource.data.stato == 'annullata'));
+    }
+    // bacheca: gruppi generale / casse / rider / responsabili; i messaggi dei non titolari partono dopo la conferma di Andrea
+    function gruppi() { return sa().r == 'rider' ? ['generale', 'rider'] : (sa().r == 'cassiere' ? ['generale', 'casse'] : ['generale', 'casse', 'rider', 'responsabili']); }
+    match /messaggi/{id} {
+      allow read: if staff() && (titolare() || resource.data.autore == chi() || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()));
+      allow create: if staff() && request.resource.data.autore == chi() && request.resource.data.gruppo in gruppi()
+        && request.resource.data.testo is string && request.resource.data.testo.size() <= 800
+        && request.resource.data.stato == (titolare() ? 'pubblicato' : 'attesa')
+        && (titolare() || request.resource.data.importante == false);
+      allow update: if staff() && (titolare()
+        || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['letti'])
+            && request.resource.data.letti.diff(resource.data.letti).affectedKeys().hasOnly([chi()])));
+      allow delete: if titolare() || (staff() && resource.data.autore == chi() && resource.data.stato == 'attesa');
+    }
+    match /verifiche/{id} { allow read, write: if titolare(); }
+    match /push/{nome} {
+      allow create, update: if staff() && nome == chi() && request.resource.data.keys().hasOnly(['tok', 'agg', 'ua'])
+        && request.resource.data.tok is string && request.resource.data.tok.size() < 600;
+    }
+    match /fotoMansioni/{id} {
+      allow create: if staff() && request.resource.data.nome == chi() && request.resource.data.img is string
+        && request.resource.data.img.size() < 900000;
+    }
+  
+    // =====================================================================
+    // ===== DATABASE UNICO 2027 (BOZZA, NON PUBBLICATA) — vedi DATABASE.md =====
+    // Ruoli dalla sessione staff: "rr" = tutti i ruoli separati da virgola (se manca, vale "r").
+    function ruoli() { return staff() ? sa().get('rr', sa().r).split(',') : []; }
+    function tit() { return staff() && 'titolare' in ruoli(); }
+    function resp() { return tit() || (staff() && 'responsabile' in ruoli()); }
+    function cassa() { return resp() || (staff() && 'cassiere' in ruoli()) || hub(); }
+    function sessione() { return request.auth != null && exists(/databases/$(db)/documents/sessioni/$(request.auth.uid)); }
+
+    // persone e sessioni (il PIN NON sta qui: lo controlla lo script)
+    match /persone/{id} { allow read: if resp(); allow write: if tit(); }
+    match /sessioni/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+
+    // fornitori e catalogo articoli (SENZA prezzi): li vede tutto lo staff
+    match /fornitori/{id} { allow read: if staff() || dentro(); allow write: if tit(); }
+    match /articoli/{id} { allow read: if staff() || dentro(); allow write: if tit(); }
+    // prezzi, codici fornitore, fatture: solo titolari
+    match /codiciFornitore/{id} { allow read, write: if tit(); }
+    match /prezzi/{id} { allow read, write: if tit(); }
+    match /fatture/{id} { allow read, write: if tit(); }
+
+    // ordini ai fornitori: li preparano i responsabili, li vedono responsabili e titolari
+    match /ordiniFornitori/{id} {
+      allow read: if resp();
+      allow create: if resp() && request.resource.data.creatoDa == chi() && request.resource.data.stato == 'bozza';
+      allow update: if tit() || (resp() && resource.data.creatoDa == chi() && resource.data.stato in ['bozza', 'inviato']);
+      allow delete: if tit();
+    }
+    // bolle: le caricano i responsabili; vedono solo le proprie, i titolari tutte
+    match /bolle/{id} {
+      allow read: if tit() || (resp() && resource.data.caricataDa == chi());
+      allow create: if resp() && request.resource.data.caricataDa == chi();
+      allow update, delete: if tit();
+    }
+
+    // menù, ricette, food cost
+    match /prodotti/{id} { allow read: if true; allow write: if tit(); }   // il menù lo legge anche l'app clienti
+    match /ricette/{id} { allow read: if resp(); allow write: if tit(); }
+    match /foodCost/{id} { allow read: if tit(); }
+
+    // magazzino
+    match /giacenze/{id} { allow read: if resp(); allow write: if tit(); }
+    match /movimenti/{id} {
+      allow read: if tit();
+      allow create: if tit() || (resp() && request.resource.data.tipo in ['inventario', 'scarto'] && request.resource.data.chi == chi());
+    }
+
+    // vendite (predisposto per cassa iPad e app clienti)
+    match /comande/{id} { allow read, create, update: if cassa(); allow delete: if tit(); }
+    match /tavoli/{id} { allow read, write: if cassa(); }
+    match /clienti/{id} { allow read, write: if tit(); }
+
+    // report settimanali: li scrive lo script, li vedono i titolari
+    match /report/{id} { allow read: if tit(); }
+  }
+}
