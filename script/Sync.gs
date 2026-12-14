@@ -574,6 +574,7 @@ function hubOrario() {
     hubCopiaOrari_();
     hubRevoca_();
     pr.setProperty('hub_t', String(ora));
+    try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
 }
@@ -890,4 +891,22 @@ function hubAvvisiMerce_() {
     const testo = (o.ricevutoDa ? String(o.ricevutoDa).split(' ')[0] + ': ' : '') + d.slice(0, 4).join(' · ') + (d.length > 4 ? ' e altre ' + (d.length - 4) : '');
     ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (n) { hubPush_(n, '📦 ' + (o.nomeFornitore || o.fornitore) + ': ' + d.length + ' differenze', testo); });
   });
+}
+
+
+/* ---------- CASSA: copia nel database (solo titolari) le ultime 6 settimane del Foglio "MODULO CHIUSURA 2026" ---------- */
+const CASSA_FOGLIO = '1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E';
+function hubCassa_() {
+  const v = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1').getDataRange().getValues();
+  const n = function (x) { return typeof x === 'number' ? Math.round(x * 100) / 100 : null; };
+  const oggi = new Date(), da = new Date(oggi.getTime() - 45 * 864e5), giorni = [];
+  for (let i = 2; i < v.length; i++) {
+    const r = v[i], d = r[0];
+    if (!(d instanceof Date) || d < da || d > oggi) continue;
+    giorni.push({ data: Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd'), op: String(r[2] || '').replace('(vuoto)', ''),
+      incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]), nonRiscossi: n(r[27]), uscite: n(r[28]),
+      contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]), differenza: n(r[38]),
+      note: String(r[39] || '').slice(0, 200) });
+  }
+  db27Commit_([['report/cassa', { giorni: giorni, fonte: 'MODULO CHIUSURA 2026' }]]);
 }
