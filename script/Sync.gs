@@ -1111,7 +1111,7 @@ function prezziFatture_() {
     const righe = prezziLeggiLaura_(t).map(function (r) {
       const l = listino[r.codice]; if (!l) return Object.assign(r, { stato: 'non in listino' });
       const diff = Math.round((r.netto - l.prezzo) / l.prezzo * 1000) / 10;
-      return Object.assign(r, { listinoPrima: l.prezzo, diff: diff, stato: Math.abs(diff) < PREZZI_SOGLIA ? 'ok' : Math.abs(diff) > 30 ? 'da verificare' : diff > 0 ? 'aumento' : 'calo' });
+      return Object.assign(r, { listinoPrima: l.prezzo, diff: diff, stato: Math.abs(diff) < PREZZI_SOGLIA ? 'ok' : Math.abs(diff) > 20 ? 'da verificare' : diff > 0 ? 'aumento' : 'calo' });
     });
     const aum = righe.filter(function (r) { return r.stato === 'aumento'; });
     db27Commit_([['fatture/' + id, { fornitore: 'laura-catering', nome: file.getName(), data: file.getName().slice(0, 10), url: file.getUrl(), righe: righe, aumenti: aum.length, decisioni: {} }]]);
