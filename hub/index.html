@@ -114,6 +114,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- OGGI -->
   <section class="view on" id="v-oggi">
     <a href="../rider/" class="card hide" id="consegneBtn" style="background:var(--lime);flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h6l3-7h3M9 7h4l2 3"/></svg><span style="flex:1;font-size:17px;font-weight:800">Consegne</span><span class="s13 b8">Apri ›</span></a>
+    <div class="card hide" id="merceBtn" style="flex-direction:row;gap:8px;padding:12px"><button class="btn k" style="flex:1;height:48px;font-size:15px" data-mz="arrivo">📦 Arrivo merce</button><button class="btn g" style="flex:1;height:48px;font-size:15px" data-mz="ordine">📝 Nuovo ordine</button></div>
     <div class="card hide" id="notBanner" style="background:var(--ink);color:#fff;flex-direction:row;align-items:center;gap:12px"><span style="flex:1;font-size:14px;font-weight:700">Attiva le notifiche per i promemoria di timbratura</span><button class="btn" style="height:40px;font-size:14px;background:var(--lime);color:var(--ink)" id="notBtn">Attiva</button></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:12px">
       <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
@@ -187,6 +188,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <section class="view" id="v-gestione">
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
+    <div class="card titolare-only"><div class="row sp"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
     <div class="card titolare-only"><div class="row sp"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
     <div class="card titolare-only">
@@ -223,6 +225,27 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
         <button class="btn g hide" type="button" id="fDel" style="color:var(--rosso)">Elimina mansione</button>
       </form>
       <div id="mElenco"></div>
+    </div>
+  </section>
+
+  <!-- MERCE: arrivo fornitori e ordini (responsabili e titolari) -->
+  <section class="view" id="v-merce">
+    <div class="card" id="mzForn"><h2 id="mzFornT">Chi è arrivato?</h2>
+      <label class="btn g hide" id="mzFotoMerceL" style="display:flex;align-items:center;justify-content:center;height:44px;font-size:14px;color:var(--ink)">📷 Foto della merce (facoltativa)<input type="file" id="mzFotoMerce" accept="image/*" capture="environment" class="hide"></label>
+      <div id="mzFornL" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
+    </div>
+    <div class="card hide" id="mzLista">
+      <div class="row sp"><h2 id="mzListaT"></h2><button class="s13 b8" style="border:none;background:none;color:var(--rosso)" id="mzIndietro">‹ Fornitori</button></div>
+      <span class="s12 mut" id="mzListaS"></span>
+      <div id="mzRighe"></div>
+      <button class="s13 b8 hide" style="border:none;background:none;color:var(--muted);text-align:left;padding:8px 0" id="mzExtra">+ Arrivato qualcosa non ordinato</button>
+      <label class="hide" id="mzNotaL">Nota per il fornitore<input id="mzNota" maxlength="200" placeholder="facoltativa"></label>
+      <div class="hide" id="mzBollaB" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px">
+        <b>Foto della bolla</b>
+        <label class="btn g" style="display:flex;align-items:center;justify-content:center;height:72px;font-size:15px;color:var(--ink);border:2px dashed var(--line)"><span id="mzBollaTxt">📄 Scatta la bolla</span><input type="file" id="mzBolla" accept="image/*" capture="environment" class="hide"></label>
+        <span class="s13 b8" id="mzRiep"></span>
+      </div>
+      <button class="btn" id="mzChiudi"></button>
     </div>
   </section>
 
@@ -315,7 +338,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   function entra() {
     if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
-    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider');
+    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider'); $('#merceBtn').classList.toggle('hide', !capo());
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { if (F) salvaToken().then(statoNotifiche, () => {}); }, 3000);
     sorpresa();
   }
@@ -392,6 +415,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
     on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
+    if (capo()) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
+    if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
     if (capo()) {
       on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
       on(q('spunte', fs.where('data', '==', oggi())), s => { tutteSpunte = {}; s.forEach(d => { tutteSpunte[d.id] = d.data(); }); renderGestione(); });
@@ -442,7 +467,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   function vai(v) {
     $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
     $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
-    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' }[v];
+    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori' }[v] || '';
     if (v === 'profilo') profilo();
     if (v === 'bacheca') renderBacheca();
     if (v === 'gestione') { avviaVerifica(); if (window.Verifica) Verifica.disegna(); }
@@ -563,6 +588,115 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     toast(tipo === 'entrata' ? 'Entrata registrata alle ' + hm(new Date(now)) : 'Uscita registrata alle ' + hm(new Date(now)));
     if (me.r === 'rider' && localStorage.getItem('rider_nome')) setTimeout(() => { location.href = '../rider/'; }, 1800);   // prima timbra, poi va avanti: foto del cruscotto
     setTimeout(() => { arc.style.strokeDashoffset = C; renderTurno(); }, 2500);
+  }
+
+  /* ---------- FORNITORI: nuovo ordine e arrivo merce ---------- */
+  const FORN = [['laura-catering', 'Laura Catering'], ['santoriello', 'Santoriello'], ['silvagel', 'Silvagel'], ['vismara', 'Vismara'], ['metro', 'Metro'], ['cartorobica', 'Cartorobica'], ['eredi-pulizia', 'Eredi pulizia'], ['amazon', 'Amazon']];
+  let ordAperti = {}, ordTutti = {}, mz = { modo: 'arrivo' };
+  const nomeF = id => (FORN.find(f => f[0] === id) || [id, id])[1];
+  async function fotoDati(f, lato) {
+    const img = await createImageBitmap(f), k = Math.min(1, lato / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.7, d = c.toDataURL('image/jpeg', q); while (d.length > 850000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+    return d;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-mz]'); if (!b) return; mz = { modo: b.dataset.mz }; apriMerce(); });
+  function apriMerce() {
+    vai('merce'); $('#titolo').textContent = mz.modo === 'arrivo' ? 'Arrivo merce' : 'Nuovo ordine';
+    $('#mzForn').classList.remove('hide'); $('#mzLista').classList.add('hide');
+    $('#mzFornT').textContent = mz.modo === 'arrivo' ? 'Chi è arrivato?' : 'A chi fai l\'ordine?';
+    $('#mzFotoMerceL').classList.toggle('hide', mz.modo !== 'arrivo'); $('#mzFotoMerceL').style.display = mz.modo === 'arrivo' ? 'flex' : 'none';
+    disegnaForn();
+  }
+  function disegnaForn() {
+    if (!$('#v-merce').classList.contains('on')) return;
+    $('#mzFornL').innerHTML = FORN.map(([id, n]) => {
+      const ap = Object.values(ordAperti).filter(o => o.fornitore === id && o.stato === 'inviato').sort((a, b) => b.creato - a.creato)[0];
+      const sub = mz.modo === 'arrivo' ? (ap ? 'ordine del ' + dataIt(ap.data) + ' · ' + (ap.righe || []).length + ' righe' : 'nessun ordine aperto') : '';
+      return `<button data-mzf="${id}" style="border:${ap && mz.modo === 'arrivo' ? '2px solid var(--rosso)' : '1px solid var(--line)'};border-radius:16px;background:#fff;padding:12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:58px"><b>${esc(n)}</b><span class="s12 mut">${esc(sub)}</span></button>`;
+    }).join('');
+  }
+  $('#mzFotoMerce').onchange = async () => { const f = $('#mzFotoMerce').files[0]; if (!f) return; try { mz.fotoMerce = await fotoDati(f, 1280); toast('Foto della merce pronta'); } catch (e) { toast('Foto non letta', 1); } };
+  $('#mzFornL').onclick = async e => {
+    const b = e.target.closest('[data-mzf]'); if (!b || !F) return;
+    mz.f = b.dataset.mzf; mz.q = {}; mz.extra = []; mz.bolla = null; $('#mzBollaTxt').textContent = '📄 Scatta la bolla'; $('#mzNota').value = '';
+    mz.ord = mz.modo === 'arrivo' ? Object.values(ordAperti).filter(o => o.fornitore === mz.f && o.stato === 'inviato').sort((a, b) => b.creato - a.creato)[0] || null : null;
+    if (!mz.ord) {
+      try { const d = await F.fs.getDoc(F.fs.doc(F.db, 'catalogoOrdini', mz.f)); mz.cat = d.exists() ? (d.data().righe || []) : []; } catch (x) { mz.cat = []; }
+      if (!mz.cat.length) toast('Nessun articolo in elenco per questo fornitore', 1);
+    }
+    if (mz.ord) (mz.ord.righe || []).forEach(r => { mz.q[r.id] = 0; });
+    $('#mzForn').classList.add('hide'); $('#mzLista').classList.remove('hide'); disegnaRighe(); scrollTo(0, 0);
+  };
+  $('#mzIndietro').onclick = apriMerce;
+  function righeCorrenti() { return mz.ord ? mz.ord.righe || [] : (mz.cat || []).map(r => Object.assign({ q: 0 }, r)); }
+  function disegnaRighe() {
+    const arr = mz.modo === 'arrivo', l = righeCorrenti();
+    $('#mzListaT').textContent = nomeF(mz.f);
+    $('#mzListaS').textContent = arr ? (mz.ord ? 'Ordinato il ' + dataIt(mz.ord.data) + ' da ' + mz.ord.creatoDa + ' · tocca la riga se è arrivato tutto, − e + se ne arriva meno o di più' : 'Nessun ordine aperto: segna quello che è arrivato') : 'Scrivi le quantità da ordinare';
+    $('#mzRighe').innerHTML = l.map(r => {
+      const v = mz.q[r.id] || 0, ok = arr && mz.ord && v >= (r.q || 0) && v > 0;
+      const qta = `<span class="row" style="gap:6px;flex:none"><button class="btn g" style="height:34px;width:34px;padding:0" data-mzm="${r.id}">−</button><b style="min-width:${arr && mz.ord ? 44 : 22}px;text-align:center">${v}${arr && mz.ord ? ' di ' + r.q : ''}</b><button class="btn g" style="height:34px;width:34px;padding:0" data-mzp="${r.id}">+</button></span>`;
+      return `<div class="task ${ok ? 'ok' : ''}" style="gap:8px">${arr && mz.ord ? `<button class="chk" style="background:${ok ? 'var(--lime)' : '#fff'}" data-mzt="${r.id}">${ok ? OK : ''}</button>` : ''}<span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(r.nome)}</span><span class="s12 mut">${esc([r.formato, r.contenuto].filter(String).join(' · '))}</span></span>${qta}</div>`;
+    }).join('') + mz.extra.map(x => `<div class="li"><span>➕ ${esc(x.nome)}</span><b>${esc(x.q)}</b></div>`).join('');
+    $('#mzExtra').classList.toggle('hide', !arr); $('#mzNotaL').classList.toggle('hide', arr); $('#mzBollaB').classList.toggle('hide', !arr); $('#mzBollaB').style.display = arr ? 'flex' : 'none';
+    $('#mzChiudi').textContent = arr ? '✓ Chiudi arrivo merce' : 'Invia ordine su WhatsApp';
+    if (arr) { const d = diff(); $('#mzRiep').textContent = mz.ord ? `${l.filter(r => (mz.q[r.id] || 0) >= r.q).length} di ${l.length} arrivati` + (d.length ? ' · ' + d.length + ' differenze' : '') : l.filter(r => mz.q[r.id]).length + ' articoli segnati'; }
+  }
+  function diff() {
+    if (!mz.ord) return [];
+    const out = []; (mz.ord.righe || []).forEach(r => { const v = mz.q[r.id] || 0; if (v !== r.q) out.push(v === 0 ? r.nome + ': non arrivato' : r.nome + ': ' + v + ' di ' + r.q); });
+    mz.extra.forEach(x => out.push(x.nome + ': non ordinato (' + x.q + ')')); return out;
+  }
+  $('#mzRighe').onclick = e => {
+    const t = e.target.closest('[data-mzt],[data-mzm],[data-mzp]'); if (!t) return;
+    const id = t.dataset.mzt || t.dataset.mzm || t.dataset.mzp, r = righeCorrenti().find(x => x.id === id), v = mz.q[id] || 0;
+    if (t.dataset.mzt) mz.q[id] = v >= r.q ? 0 : r.q; else if (t.dataset.mzm) mz.q[id] = Math.max(0, v - 1); else mz.q[id] = v + 1;
+    tic(); disegnaRighe();
+  };
+  $('#mzExtra').onclick = () => { const n = prompt('Cosa è arrivato in più?'); if (!n) return; const q = prompt('Quanti?', '1'); mz.extra.push({ nome: n.trim().slice(0, 60), q: String(q || '1').slice(0, 10) }); disegnaRighe(); };
+  $('#mzBolla').onchange = async () => { const f = $('#mzBolla').files[0]; if (!f) return; try { mz.bolla = await fotoDati(f, 1600); $('#mzBollaTxt').textContent = '✓ Bolla pronta (tocca per rifarla)'; } catch (e) { toast('Foto non letta', 1); } };
+  $('#mzChiudi').onclick = async () => {
+    if (!F) return; const { fs, db } = F, now = Date.now();
+    if (mz.modo === 'ordine') {
+      const righe = (mz.cat || []).filter(r => mz.q[r.id]).map(r => ({ id: r.id, nome: r.nome, formato: r.formato || '', q: mz.q[r.id] }));
+      if (!righe.length) return toast('Metti almeno una quantità', 1);
+      const nota = $('#mzNota').value.trim();
+      try {
+        const ref = await fs.addDoc(fs.collection(db, 'ordiniFornitori'), { fornitore: mz.f, nomeFornitore: nomeF(mz.f), righe, stato: 'bozza', creatoDa: me.nome, creato: now, data: oggi(), note: nota, agg: now });
+        await fs.updateDoc(ref, { stato: 'inviato', agg: Date.now() });
+      } catch (e) { return toast('Ordine non salvato: riprova', 1); }
+      const testo = 'Ciao, ordine Amo la Pizza di Andrea (' + dataIt(oggi()) + '):\n' + righe.map(r => '• ' + r.nome + (r.formato ? ' (' + r.formato + ')' : '') + ': ' + r.q).join('\n') + (nota ? '\n' + nota : '') + '\nGrazie!';
+      toast('Ordine salvato'); location.href = 'https://wa.me/?text=' + encodeURIComponent(testo); vai('oggi'); return;
+    }
+    const l = righeCorrenti(), segnati = mz.ord ? l : l.filter(r => mz.q[r.id]);
+    if (!segnati.length && !mz.extra.length) return toast('Segna almeno un articolo', 1);
+    if (!mz.bolla && !confirm('Chiudere senza la foto della bolla?')) return;
+    const d = diff(), spunteQ = {}; segnati.forEach(r => { spunteQ[r.id] = mz.q[r.id] || 0; });
+    const nota = mz.extra.map(x => 'Non ordinato: ' + x.nome + ' × ' + x.q).join('\n');
+    $('#mzChiudi').disabled = true; toast('Salvo…');
+    try {
+      let ref;
+      if (mz.ord) ref = fs.doc(db, 'ordiniFornitori', mz.ord.id);
+      else ref = await fs.addDoc(fs.collection(db, 'ordiniFornitori'), { fornitore: mz.f, nomeFornitore: nomeF(mz.f), righe: [], stato: 'bozza', creatoDa: me.nome, creato: now, data: oggi(), note: '', agg: now });
+      const upd = { stato: 'ricevuto', spunte: spunteQ, ricevutoDa: me.nome, agg: Date.now(), note: [mz.ord ? mz.ord.note || '' : 'Arrivo senza ordine', nota].filter(String).join('\n') };
+      if (!mz.ord) upd.righe = segnati.map(r => ({ id: r.id, nome: r.nome, formato: r.formato || '', q: 0 }));
+      await fs.updateDoc(ref, upd);
+      const base = { fornitore: mz.f, ordine: ref.id, data: oggi(), ms: Date.now(), caricataDa: me.nome, agg: Date.now(), differenze: mz.ord ? d : ['Arrivo senza ordine'] };
+      if (mz.bolla) await fs.addDoc(fs.collection(db, 'bolle'), Object.assign({ tipo: 'bolla', img: mz.bolla }, base));
+      if (mz.fotoMerce) await fs.addDoc(fs.collection(db, 'bolle'), Object.assign({ tipo: 'merce', img: mz.fotoMerce }, base));
+      tic(true); toast(d.length ? 'Chiuso · ' + d.length + ' differenze segnalate ad Andrea' : 'Arrivo merce chiuso ✓'); mz = { modo: 'arrivo' }; vai('oggi');
+    } catch (e) { console.log(e); toast('Non salvato: riprova', 1); }
+    $('#mzChiudi').disabled = false;
+  };
+  function renderArrivi() {
+    if (me.r !== 'titolare') return;
+    const l = Object.values(ordTutti).filter(o => o.stato === 'ricevuto').sort((a, b) => b.agg - a.agg);
+    const dif = o => { const out = []; (o.righe || []).forEach(r => { const v = (o.spunte || {})[r.id] || 0; if (v !== r.q) out.push(r.q ? (v ? r.nome + ': ' + v + ' di ' + r.q : r.nome + ': non arrivato') : r.nome + ': non ordinato (' + v + ')'); }); String(o.note || '').split('\n').filter(x => /^Non ordinato/.test(x)).forEach(x => out.push(x)); return out; };
+    const conD = l.filter(o => dif(o).length).length;
+    $('#arrN').textContent = conD ? conD + ' con differenze' : ''; $('#arrN').style.color = 'var(--rosso)';
+    const aperti = Object.values(ordTutti).filter(o => o.stato === 'inviato').map(o => `<div class="li"><span><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b><br><span class="s12 mut">ordinato il ${dataIt(o.data)} da ${esc(o.creatoDa)} · da ricevere</span></span></div>`).join('');
+    $('#arrL').innerHTML = aperti + (l.length ? l.map(o => { const d = dif(o); return `<div class="li" style="align-items:flex-start;padding:8px 0"><span style="flex:1"><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b> <span class="s12 mut">${dataIt(o.data)} · ricevuto da ${esc(o.ricevutoDa || '')}</span>${d.length ? d.map(x => `<br><span class="s12" style="color:var(--rosso)">• ${esc(x)}</span>`).join('') : '<br><span class="s12" style="color:#4a4d00">Tutto come ordinato</span>'}</span></div>`; }).join('') : (aperti ? '' : '<span class="s13 mut">Nessun arrivo negli ultimi 14 giorni.</span>'));
   }
 
   /* ---------- GESTIONE ---------- */
