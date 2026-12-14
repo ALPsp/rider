@@ -9,7 +9,8 @@ Regole decise da Andrea:
 - **Articoli con nomi nostri** + abbinamento ai codici di ogni fornitore (si confrontano i prezzi tra fornitori).
 - **Fogli Google = copia di backup notturna** (leggibile), il database comanda.
 - **Foto di bolle e fatture su Drive** (amolapizzadiandrea), nel database solo il link.
-- **Prezzi e costi li vedono solo i titolari** (Andrea, Meris). Per questo i prezzi stanno in raccolte separate:
+- **Fornitori, articoli, prezzi, ricette, magazzino e tutto lo storico li vedono solo i titolari** (Andrea, Meris). I responsabili caricano bolle, spuntano la merce e fanno gli ordini, senza vedere nient'altro.
+- I prezzi stanno comunque in raccolte separate Per questo i prezzi stanno in raccolte separate:
   Firestore non può nascondere un singolo campo, può solo vietare una raccolta intera.
 
 Legenda accessi: **T** = titolari · **R** = responsabili · **C** = cassieri · **D** = rider · **tutti** = chiunque ha fatto l'accesso · **script** = solo lo script Google.
@@ -41,12 +42,13 @@ Vedi CLAUDE.md, sezione ALP HUB.
 
 | Raccolta | Cosa contiene | Legge | Scrive |
 |---|---|---|---|
-| `fornitori/{id}` | nome, WhatsApp, giorni d'ordine e di consegna, note (es. Laura: ordine dom-mar-gio sera, consegna lun-mer-ven) | tutti | T |
-| `articoli/{id}` | catalogo unico della merce con **nomi nostri**: nome, categoria, unità (KG/PZ/LT), contenuto confezione, fornitore abituale, scorta minima, scorta weekend (ven-dom), attivo. **Senza prezzi** | tutti | T |
+| `fornitori/{id}` | nome, WhatsApp, giorni d'ordine e di consegna, note (es. Laura: ordine dom-mar-gio sera, consegna lun-mer-ven) | T | T |
+| `articoli/{id}` | catalogo unico della merce con **nomi nostri**: nome, categoria, unità (KG/PZ/LT), contenuto confezione, fornitore abituale, scorta minima, scorta weekend (ven-dom), attivo | T | T |
+| `catalogoOrdini/{fornitore}` | solo l'elenco della merce di ogni fornitore (nome, unità) per compilare l'ordine: niente prezzi, niente storico | T, R | T |
 | `codiciFornitore/{id}` | abbinamento articolo ↔ codice del fornitore (es. FIOR DI LATTE = Laura FSMSFILA0200) | T | T |
 | `prezzi/{id}` | prezzo per articolo e fornitore: prezzo listino, sconti, netto, valido dal, fonte (listino / fattura). Lo storico resta: un documento per ogni cambio | T | T, script |
-| `ordiniFornitori/{id}` | fornitore, data, chi lo prepara, righe `{articolo, quantità}`, stato (bozza → inviato su WhatsApp → arrivato), testo del messaggio | T, R | T, R (Marco, Mattia, Michela, Antonello) |
-| `bolle/{id}` | fornitore, data e numero DDT (letti dalla foto), chi l'ha caricata, foto (link Drive), righe lette `{articolo, quantità}`, ordine collegato, esito controllo (mancanze, doppioni) | T; R solo le proprie | T, R (caricano) , script (lettura foto) |
+| `ordiniFornitori/{id}` | fornitore, data, chi lo prepara, righe `{articolo, quantità}`, stato (bozza → inviato su WhatsApp → arrivato), testo del messaggio | T; R solo gli ordini aperti (da ricevere, per spuntare la merce) | T, R (Marco, Mattia, Michela, Antonello) |
+| `bolle/{id}` | fornitore, data e numero DDT (letti dalla foto), chi l'ha caricata, foto (link Drive), righe lette `{articolo, quantità}`, ordine collegato, esito controllo (mancanze, doppioni) | T | T, R (caricano e basta, non vedono nessuna bolla) , script (lettura foto) |
 | `fatture/{id}` | fornitore, numero, data, totale, bolle collegate, righe con prezzi, **controllo prezzi** (pagato vs listino) | T | T, script |
 
 Flusso: **ordine** (cosa manca rispetto alla scorta) → **bolla** (cosa è arrivato) → **fattura** (quanto l'abbiamo pagato) → **prezzi** e **magazzino** si aggiornano da soli.
@@ -56,7 +58,7 @@ Flusso: **ordine** (cosa manca rispetto alla scorta) → **bolla** (cosa è arri
 | Raccolta | Cosa contiene | Legge | Scrive |
 |---|---|---|---|
 | `prodotti/{id}` | il menù unico: codice Z-Menù, nome, categoria, descrizione, allergeni, prezzo, prezzo nel menù, varianti, attivo, foto | tutti (anche app clienti) | T |
-| `ricette/{prodottoId}` | righe `{articolo, grammi o pezzi}`; base impasto: 1 kg farina, 600 g acqua, 30 g olio, 30 g sale, 3 g lievito | T, R | T |
+| `ricette/{prodottoId}` | righe `{articolo, grammi o pezzi}`; base impasto: 1 kg farina, 600 g acqua, 30 g olio, 30 g sale, 3 g lievito | T | T |
 | `foodCost/{prodottoId}` | calcolato: costo ingredienti, food cost %, data calcolo | T | script |
 
 Il food cost oggi è nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (schede FOOD COST, FC RICETTE, FC INGREDIENTI):
@@ -66,7 +68,7 @@ quando si passa al database, quel Foglio diventa la copia di backup.
 
 | Raccolta | Cosa contiene | Legge | Scrive |
 |---|---|---|---|
-| `giacenze/{articoloId}` | quantità in casa, ultimo aggiornamento | T, R | script, T |
+| `giacenze/{articoloId}` | quantità in casa, ultimo aggiornamento | T | script, T |
 | `movimenti/{id}` | articolo, tipo (carico da bolla / scarico da vendita tramite ricetta / inventario / scarto), quantità, riferimento, chi, quando | T | script, T, R (inventario e scarto) |
 
 ## 7. Vendite e clienti *(predisposte, per cassa iPad e app clienti)*

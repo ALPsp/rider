@@ -167,35 +167,37 @@ service cloud.firestore {
     match /persone/{id} { allow read: if resp(); allow write: if tit(); }
     match /sessioni/{u} { allow read: if request.auth != null && request.auth.uid == u; }
 
-    // fornitori e catalogo articoli (SENZA prezzi): li vede tutto lo staff
-    match /fornitori/{id} { allow read: if staff() || dentro(); allow write: if tit(); }
-    match /articoli/{id} { allow read: if staff() || dentro(); allow write: if tit(); }
-    // prezzi, codici fornitore, fatture: solo titolari
+    // fornitori, articoli, prezzi, codici, fatture: SOLO titolari (Andrea e Meris)
+    match /fornitori/{id} { allow read, write: if tit(); }
+    match /articoli/{id} { allow read, write: if tit(); }
     match /codiciFornitore/{id} { allow read, write: if tit(); }
     match /prezzi/{id} { allow read, write: if tit(); }
     match /fatture/{id} { allow read, write: if tit(); }
+    // per fare l'ordine ai responsabili basta l'elenco della merce di ogni fornitore (solo nomi e unità, niente prezzi né storico)
+    match /catalogoOrdini/{fornitore} { allow read: if resp() || tit(); allow write: if tit(); }
 
-    // ordini ai fornitori: li preparano i responsabili, li vedono responsabili e titolari
+    // ordini ai fornitori: i responsabili li creano e vedono SOLO quelli aperti (da ricevere) per spuntare la merce; lo storico solo i titolari
     match /ordiniFornitori/{id} {
-      allow read: if resp();
-      allow create: if resp() && request.resource.data.creatoDa == chi() && request.resource.data.stato == 'bozza';
-      allow update: if tit() || (resp() && resource.data.creatoDa == chi() && resource.data.stato in ['bozza', 'inviato']);
+      allow read: if tit() || (resp() && resource.data.stato in ['bozza', 'inviato']);
+      allow create: if tit() || (resp() && request.resource.data.creatoDa == chi() && request.resource.data.stato == 'bozza');
+      allow update: if tit() || (resp() && resource.data.stato in ['bozza', 'inviato']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['righe', 'stato', 'spunte', 'note', 'agg', 'ricevutoDa']));
       allow delete: if tit();
     }
-    // bolle: le caricano i responsabili; vedono solo le proprie, i titolari tutte
+    // bolle: i responsabili le caricano e basta; non vedono nessuna bolla (neanche le proprie), le vedono solo i titolari
     match /bolle/{id} {
-      allow read: if tit() || (resp() && resource.data.caricataDa == chi());
-      allow create: if resp() && request.resource.data.caricataDa == chi();
+      allow read: if tit();
+      allow create: if tit() || (resp() && request.resource.data.caricataDa == chi());
       allow update, delete: if tit();
     }
 
     // menù, ricette, food cost
     match /prodotti/{id} { allow read: if true; allow write: if tit(); }   // il menù lo legge anche l'app clienti
-    match /ricette/{id} { allow read: if resp(); allow write: if tit(); }
+    match /ricette/{id} { allow read, write: if tit(); }
     match /foodCost/{id} { allow read: if tit(); }
 
     // magazzino
-    match /giacenze/{id} { allow read: if resp(); allow write: if tit(); }
+    match /giacenze/{id} { allow read, write: if tit(); }
     match /movimenti/{id} {
       allow read: if tit();
       allow create: if tit() || (resp() && request.resource.data.tipo in ['inventario', 'scarto'] && request.resource.data.chi == chi());
