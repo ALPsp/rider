@@ -576,6 +576,7 @@ function hubOrario() {
     pr.setProperty('hub_t', String(ora));
     try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
     try { reportLunedi_(); } catch (e) { console.log('Report lunedì: ' + (e && e.stack || e)); }
+    try { prezziFatture_(); } catch (e) { console.log('Prezzi fatture: ' + (e && e.stack || e)); }
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
 }
@@ -1074,3 +1075,62 @@ function reportLunedi_(forza) {
 }
 /** Prova dall'editor: manda subito il report dell'ultima settimana (non segna il lunedì come fatto). */
 function provaReportLunedi() { reportLunedi_(true); }
+
+
+/* ---------- PREZZI FORNITORI: legge le fatture Laura Catering su Drive, confronta col listino e avvisa Andrea e Meris ----------
+   Fatture: PDF "aaaa-mm-gg Laura Catering - faadovdi.pdf" (Drive). Listino: Foglio ORDINI FORNITORI GENERALI DEFINITIVO 2027,
+   scheda LAURA CATERING (G = codice, I = prezzo netto IVA esclusa). Risultato: Firebase fatture/<idFile> (solo titolari).
+   Andrea/Meris decidono nell'hub (accetta / contesta / ignora); "accetta" aggiorna listino e FC INGREDIENTI (stesso codice). */
+const PREZZI_SOGLIA = 1;            // % minima per avvisare
+function prezziFatture_() {
+  const pr = PropertiesService.getScriptProperties(), fatte = JSON.parse(pr.getProperty('fatt_lette') || '[]');
+  const ss = SpreadsheetApp.openById(DB27_FOGLIO), lau = ss.getSheetByName('LAURA CATERING'), lv = lau.getDataRange().getValues();
+  const listino = {}; for (let i = 1; i < lv.length; i++) { const c = String(lv[i][6] || '').trim(); if (c && typeof lv[i][8] === 'number') listino[c] = { riga: i + 1, prezzo: lv[i][8], nome: String(lv[i][0]) }; }
+  // 1) decisioni prese nell'hub
+  const dec = hubLista_('fatture');
+  Object.keys(dec).forEach(function (id) {
+    const f = dec[id], d = f.decisioni || {}; let cambiato = false;
+    (f.righe || []).forEach(function (r) {
+      if (d[r.codice] !== 'accetta' || r.applicato) return;
+      const l = listino[r.codice]; if (l) { lau.getRange(l.riga, 9).setValue(r.netto); l.prezzo = r.netto; }
+      const fc = ss.getSheetByName('FC INGREDIENTI'), fv = fc.getDataRange().getValues();
+      if (r.listinoPrima) for (let i = 1; i < fv.length; i++) if (String(fv[i][2]).trim() === r.codice && typeof fv[i][3] === 'number') fc.getRange(i + 1, 4).setValue(Math.round(fv[i][3] * r.netto / r.listinoPrima * 1000) / 1000);   // costo €/kg o €/pz in proporzione
+      r.applicato = true; cambiato = true;
+    });
+    if (cambiato) db27Commit_([['fatture/' + id, f]]);
+  });
+  // 2) fatture nuove degli ultimi 20 giorni
+  const da = Utilities.formatDate(new Date(Date.now() - 20 * 864e5), 'UTC', "yyyy-MM-dd'T'HH:mm:ss");
+  const it = DriveApp.searchFiles("title contains 'Laura Catering - faadovdi' and modifiedDate > '" + da + "'");
+  let n = 0;
+  while (it.hasNext() && n < 4) {
+    const file = it.next(), id = file.getId(); if (fatte.indexOf(id) >= 0) continue; n++;
+    let t = '';
+    try { const doc = Drive.Files.create({ name: 'ocr-fattura', mimeType: MimeType.GOOGLE_DOCS }, file.getBlob(), { ocrLanguage: 'it' }); t = DocumentApp.openById(doc.id).getBody().getText(); DriveApp.getFileById(doc.id).setTrashed(true); }
+    catch (e) { console.log('Fattura ' + file.getName() + ': ' + e); continue; }
+    const righe = prezziLeggiLaura_(t).map(function (r) {
+      const l = listino[r.codice]; if (!l) return Object.assign(r, { stato: 'non in listino' });
+      const diff = Math.round((r.netto - l.prezzo) / l.prezzo * 1000) / 10;
+      return Object.assign(r, { listinoPrima: l.prezzo, diff: diff, stato: Math.abs(diff) < PREZZI_SOGLIA ? 'ok' : Math.abs(diff) > 30 ? 'da verificare' : diff > 0 ? 'aumento' : 'calo' });
+    });
+    const aum = righe.filter(function (r) { return r.stato === 'aumento'; });
+    db27Commit_([['fatture/' + id, { fornitore: 'laura-catering', nome: file.getName(), data: file.getName().slice(0, 10), url: file.getUrl(), righe: righe, aumenti: aum.length, decisioni: {} }]]);
+    if (aum.length) ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (nm) {
+      hubPush_(nm, '💸 Laura Catering: ' + aum.length + ' prezz' + (aum.length === 1 ? 'o aumentato' : 'i aumentati'), aum.slice(0, 3).map(function (r) { return r.nome.slice(0, 22) + ' +' + r.diff + '%'; }).join(' · '));
+    });
+    fatte.push(id);
+  }
+  pr.setProperty('fatt_lette', JSON.stringify(fatte.slice(-300)));
+}
+function prezziLeggiLaura_(t) {
+  t = String(t).replace(/\r/g, '').replace(/\n+/g, ' ');
+  const num = function (s) { return Number(String(s).replace(/\./g, '').replace(',', '.')); };
+  const re = /\b([A-Z][A-Z0-9]{7,11})\s+(.+?)\s+(NR|KG1|KG|LT|PZ|CT|CF|CONF)\s+(\d[\d.]*,\d{3})\s+(\d[\d.]*,\d{3})(?:\s+((?:\d{1,2}(?:,\d+)?%\+?)+))?/g;
+  const out = [], visti = {}; let m;
+  while ((m = re.exec(t))) {
+    const sc = (m[6] || '').match(/\d+(?:,\d+)?(?=%)/g) || []; let k = 1; sc.forEach(function (x) { k *= 1 - num(x) / 100; });
+    if (visti[m[1]]) continue; visti[m[1]] = 1;
+    out.push({ codice: m[1], nome: m[2].trim().slice(0, 60), um: m[3], q: num(m[4]), prezzoLordo: num(m[5]), sconto: m[6] || '', netto: Math.round(num(m[5]) * k * 1000) / 1000 });
+  }
+  return out;
+}

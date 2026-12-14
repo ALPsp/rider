@@ -106,3 +106,5 @@ Il report parte ogni lunedì alle 7:00 via email ad amolapizzadiandrea (Andrea e
   Arrivo senza ordine = bozza vuota chiusa come ricevuto con righe q:0 (tutto "non ordinato").
 - `bolle`: { tipo: bolla | merce, img (jpeg in base64, < 900 KB), fornitore, ordine, data, ms, caricataDa, differenze:[testo] }. Le vede solo il titolare.
 - Titolari: Gestione › "Arrivi merce" (ultimi 14 giorni, differenze dall'ordinato). Notifica push e prezzi da fattura: da fare nello script.
+- `fatture/<idFileDrive>` (solo titolari): fatture Laura Catering lette dallo script ({fornitore, nome, data, url, righe:[{codice,nome,um,q,prezzoLordo,sconto,netto,listinoPrima,diff,stato,applicato}], aumenti, decisioni:{codice: accetta|contesta|ignora}}).
+  "accetta" → lo script aggiorna LAURA CATERING!I (listino) e FC INGREDIENTI!D (in proporzione) nel Foglio DEFINITIVO 2027.

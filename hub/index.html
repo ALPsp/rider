@@ -190,6 +190,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <details class="card titolare-only" id="repC"><summary class="row sp" style="cursor:pointer;list-style:none"><h2>📊 Report della settimana</h2><span class="s12 mut" id="repN">ogni lunedì alle 7</span></summary><div id="repH" style="overflow-x:auto;font-size:14px"></div></details>
+    <div class="card titolare-only"><div class="row sp"><h2>💸 Prezzi fornitori</h2><span class="b8 s13" id="przN" style="color:var(--rosso)"></span></div><span class="s12 mut">Dalle fatture Laura Catering · confronto col listino</span><div id="przL"></div></div>
     <div class="card titolare-only"><div class="row sp"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
     <div class="card titolare-only"><div class="row sp"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
@@ -432,6 +433,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
     if (capo()) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
     if (me.r === 'titolare') on(fs.doc(db, 'report', 'ultimo'), d => { const r = d.exists() ? d.data() : null; $('#repH').innerHTML = r ? r.html : '<span class="s13 mut">Il primo report arriva lunedì alle 7.</span>'; if (r) $('#repN').textContent = dataIt(r.da) + ' – ' + dataIt(r.a); });
+    if (me.r === 'titolare') on(fs.collection(db, 'fatture'), s => { fatture = {}; s.forEach(d => { fatture[d.id] = Object.assign({ id: d.id }, d.data()); }); renderPrezzi(); });
     if (me.r === 'titolare') { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
     if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
     if (capo()) {
@@ -716,6 +718,32 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     const aperti = Object.values(ordTutti).filter(o => o.stato === 'inviato').map(o => `<div class="li"><span><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b><br><span class="s12 mut">ordinato il ${dataIt(o.data)} da ${esc(o.creatoDa)} · da ricevere</span></span></div>`).join('');
     $('#arrL').innerHTML = aperti + (l.length ? l.map(o => { const d = dif(o); return `<div class="li" style="align-items:flex-start;padding:8px 0"><span style="flex:1"><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b> <span class="s12 mut">${dataIt(o.data)} · ricevuto da ${esc(o.ricevutoDa || '')}</span>${d.length ? d.map(x => `<br><span class="s12" style="color:var(--rosso)">• ${esc(x)}</span>`).join('') : '<br><span class="s12" style="color:#4a4d00">Tutto come ordinato</span>'}</span></div>`; }).join('') : (aperti ? '' : '<span class="s13 mut">Nessun arrivo negli ultimi 14 giorni.</span>'));
   }
+
+  /* ---------- PREZZI FORNITORI (titolari) ---------- */
+  let fatture = {};
+  function renderPrezzi() {
+    const da = ymd(new Date(Date.now() - 30 * 864e5)), out = []; let aperte = 0;
+    Object.values(fatture).filter(f => String(f.data) >= da).sort((a, b) => String(b.data).localeCompare(String(a.data))).forEach(f => {
+      const r = (f.righe || []).filter(x => ['aumento', 'calo', 'da verificare'].includes(x.stato)); if (!r.length) return;
+      out.push(`<span class="lab" style="margin-top:10px">${esc(dataIt(f.data).toUpperCase())} · <a href="${esc(f.url)}" target="_blank" style="color:var(--rosso)">fattura</a></span>`);
+      r.forEach(x => {
+        const d = (f.decisioni || {})[x.codice]; if (!d && x.stato === 'aumento') aperte++;
+        const col = x.stato === 'aumento' ? 'var(--rosso)' : x.stato === 'calo' ? '#4a4d00' : 'var(--muted)';
+        out.push(`<div class="li" style="align-items:flex-start;padding:8px 0;flex-wrap:wrap"><span style="flex:1;min-width:60%"><b>${esc(x.nome)}</b><br><span class="s12 mut">${esc(x.codice)} · ${eur(x.listinoPrima)} → </span><b class="s13" style="color:${col}">${eur(x.netto)} (${x.diff > 0 ? '+' : ''}${x.diff}%)</b>${x.stato === 'da verificare' ? '<br><span class="s12 mut">lettura incerta: controlla la fattura</span>' : ''}</span>
+          ${d ? `<span class="s12 b8">${d === 'accetta' ? '✓ accettato' + (x.applicato ? ', listino aggiornato' : ' (aggiorno entro 15 min)') : d === 'contesta' ? '✉️ contestato' : 'ignorato'}</span>`
+            : `<span class="row" style="gap:6px"><button class="btn" style="height:34px;font-size:13px;padding:0 12px" data-prz="accetta" data-f="${f.id}" data-c="${esc(x.codice)}">Accetta</button><button class="btn g" style="height:34px;font-size:13px;padding:0 12px" data-prz="contesta" data-f="${f.id}" data-c="${esc(x.codice)}">Contesta</button><button class="btn g" style="height:34px;font-size:13px;padding:0 10px" data-prz="ignora" data-f="${f.id}" data-c="${esc(x.codice)}">✕</button></span>`}</div>`);
+      });
+    });
+    $('#przL').innerHTML = out.join('') || '<span class="s13 mut">Nessuna variazione di prezzo negli ultimi 30 giorni.</span>';
+    $('#przN').textContent = aperte ? aperte + ' da decidere' : '';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-prz]'); if (!b || !F) return;
+    const f = fatture[b.dataset.f], c = b.dataset.c, x = (f.righe || []).find(r => r.codice === c), v = b.dataset.prz;
+    if (v === 'accetta' && !confirm('Accetto il nuovo prezzo di ' + x.nome + ' (' + eur(x.netto) + ')? Aggiorno listino e food cost.')) return;
+    try { await F.fs.updateDoc(F.fs.doc(F.db, 'fatture', f.id), { ['decisioni.' + c]: v, agg: Date.now() }); tic(true); } catch (err) { return toast('Non salvato', 1); }
+    if (v === 'contesta') location.href = 'https://wa.me/?text=' + encodeURIComponent('Buongiorno, nella fattura Laura Catering del ' + dataIt(f.data) + ' il prezzo di ' + x.nome + ' (cod. ' + c + ') è ' + eur(x.netto) + ' invece dei ' + eur(x.listinoPrima) + ' del listino. Potete verificare? Grazie, Andrea – Amo la Pizza');
+  });
 
   /* ---------- CASSA (titolari) ---------- */
   let cassaRep = null, cassaConte = {}, cxSel = null;
