@@ -575,6 +575,7 @@ function hubOrario() {
     hubRevoca_();
     pr.setProperty('hub_t', String(ora));
     try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
+    try { reportLunedi_(); } catch (e) { console.log('Report lunedì: ' + (e && e.stack || e)); }
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
 }
@@ -980,3 +981,96 @@ function cassaSumup_() {
   } catch (e) { console.log('SumUp: ' + e); }
   return out;
 }
+
+
+/* ---------- REPORT DEL LUNEDÌ (dalle 7:00, una volta a settimana, dentro hubOrario): email + pagina nell'hub per Andrea e Meris ---------- */
+const REPORT_EMAIL = 'amolapizzadiandrea@gmail.com';
+// obiettivi di incasso (Andrea, dic 2026): pranzo 800 € (domenica chiuso), cena lun–ven 1.000 €, sabato 3.000 €, domenica 2.500 €
+const OBIETTIVI = { pranzo: 800, cena: [2500, 1000, 1000, 1000, 1000, 1000, 3000] };
+function reportLunedi_(forza) {
+  const ora = new Date(), dow = Number(Utilities.formatDate(ora, 'Europe/Rome', 'u')), h = Number(Utilities.formatDate(ora, 'Europe/Rome', 'H'));
+  const lun = data_(ora), pr = PropertiesService.getScriptProperties();
+  if (!forza && (dow !== 1 || h < 7 || pr.getProperty('report_lun') === lun)) return;
+  const giorno = function (i) { return data_(new Date(ora.getTime() - i * 864e5)); };
+  const giorni = [7, 6, 5, 4, 3, 2, 1].map(giorno), da = giorni[0], a = giorni[6];
+  const e = function (t) { return String(t == null ? '' : t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  const eur = function (x) { return x == null ? '—' : Number(x).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €'; };
+  const hm = function (m) { m = Math.round(m); return (m < 0 ? '−' : '') + Math.floor(Math.abs(m) / 60) + 'h' + String(Math.abs(m) % 60).padStart(2, '0'); };
+  const min = function (t) { const p = String(t).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+  const dalMs = Utilities.parseDate(da + ' 00:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm').getTime() - 864e5;
+  const staff = hubStaff_().filter(function (r) { return String(r.Attivo).toUpperCase() !== 'NO'; });
+  const ruolo = {}; staff.forEach(function (r) { ruolo[r.Nome] = String(r.Ruolo).toLowerCase(); });
+  const titolare = function (n) { return /titolare/.test(ruolo[n] || ''); };
+  const orari = hubLista_('staffOrari'), ecc = hubLista_('staffEccezioni'), mans = hubLista_('mansioni');
+  const timb = fbCambiati_('timbrature', dalMs).filter(function (t) { return t.data >= da && t.data <= a && !t.prova && !titolare(t.nome); });
+  const spunte = {}; fbCambiati_('spunte', dalMs).forEach(function (x) { spunte[x.data + '__' + x.nome + '__' + x.mid] = 1; });
+  // 1) ORE: turno previsto contro timbrature
+  const pers = {}, anom = [];
+  giorni.forEach(function (g) {
+    const turni = hubTurniGiorno_(g, orari, ecc), gt = timb.filter(function (t) { return t.data === g; });
+    Object.keys(turni).forEach(function (n) {
+      if (titolare(n)) return;
+      const p = pers[n] = pers[n] || { prev: 0, fatte: 0, ritardi: 0, minRit: 0, extra: 0, manca: 0, mDov: 0, mFatte: 0 };
+      const mie = gt.filter(function (t) { return t.nome === n; }).sort(function (x, y) { return x.ms - y.ms; });
+      turni[n].forEach(function (pz) {
+        const ini = min(pz[0]), fin = min(pz[1]) <= ini ? min(pz[1]) + 1440 : min(pz[1]); p.prev += fin - ini;
+        // mansioni previste in quel pezzo di turno
+        const fascia = ini < 15 * 60 + 30 ? 'pranzo' : 'cena', dw = new Date(g + 'T12:00:00').getDay();
+        Object.keys(mans).forEach(function (id) {
+          const m = mans[id]; if (m.attiva === false || (m.giorni || []).indexOf(dw) < 0 || !(m.fascia === 'sempre' || m.fascia === fascia)) return;
+          if ((m.ruoli || []).indexOf('tutti') < 0 && !(m.ruoli || []).some(function (r) { return (ruolo[n] || '').indexOf(r) >= 0; })) return;
+          p.mDov++; if (spunte[g + '__' + n + '__' + id]) p.mFatte++;
+        });
+      });
+      if (!mie.length) { p.manca++; anom.push(g + ' · ' + n + ': turno ' + turni[n].map(function (x) { return x.join('–'); }).join(', ') + ' ma nessuna timbratura'); return; }
+      const ent = mie.filter(function (t) { return t.tipo === 'entrata'; }), usc = mie.filter(function (t) { return t.tipo === 'uscita'; });
+      for (let i = 0; i < ent.length; i++) { const u = usc.filter(function (x) { return x.ms > ent[i].ms; })[0]; if (u) p.fatte += (u.ms - ent[i].ms) / 60000; }
+      if (ent.length && !usc.length) anom.push(g + ' · ' + n + ': manca l\'uscita');
+      const primo = ent[0] ? min(Utilities.formatDate(new Date(ent[0].ms), 'Europe/Rome', 'HH:mm')) : null, iniT = min(turni[n][0][0]);
+      if (primo != null && primo - iniT > 4) { p.ritardi++; p.minRit += primo - iniT; }
+      const ultimaU = usc.length ? min(Utilities.formatDate(new Date(usc[usc.length - 1].ms), 'Europe/Rome', 'HH:mm')) : null, fineT = min(turni[n][turni[n].length - 1][1]);
+      if (ultimaU != null && ultimaU - fineT >= 30) p.extra += ultimaU - fineT;
+    });
+  });
+  // 2) INCASSI contro obiettivi (Foglio CHIUSURA 2027)
+  const inc = {};
+  try { SpreadsheetApp.openById(CASSA_2027).getSheetByName('Chiusura').getDataRange().getValues().forEach(function (r) { if (r[0] instanceof Date) inc[data_(r[0])] = r; }); } catch (x) {}
+  let totInc = 0, totObi = 0, totDiffC = 0;
+  const righeInc = giorni.map(function (g) {
+    const r = inc[g] || [], dw = new Date(g + 'T12:00:00').getDay(), obi = (dw === 0 ? 0 : OBIETTIVI.pranzo) + OBIETTIVI.cena[dw];
+    const x = typeof r[4] === 'number' ? r[4] : null, dc = typeof r[14] === 'number' ? r[14] : null;
+    if (x != null) { totInc += x; totObi += obi; } if (dc != null) totDiffC += dc;
+    const col = x == null ? '#888' : x >= obi ? '#4a7a00' : '#c42a23';
+    return '<tr><td>' + e(Utilities.formatDate(new Date(g + 'T12:00:00'), 'Europe/Rome', 'EEE d')) + '</td><td style="text-align:right;color:' + col + '"><b>' + eur(x) + '</b></td><td style="text-align:right;color:#888">' + eur(obi) + '</td><td style="text-align:right">' + (dc == null ? '<span style="color:#888">non contati</span>' : eur(dc)) + '</td></tr>';
+  }).join('');
+  // 3) KM RIDER
+  const km = {};
+  try { righe_('Turni').forEach(function (t) { if (!t.Inizio || vuoto_(t['Km percorsi'])) return; const g = data_(new Date(t.Inizio)); if (g < da || g > a) return; const k = String(t.Furgone).toUpperCase() === 'SI' ? 'Furgone' : t.Rider; km[k] = (km[k] || 0) + (Number(t['Km percorsi']) || 0); }); } catch (x) {}
+  // 4) ARRIVI MERCE con differenze
+  const merce = [];
+  fbCambiati_('ordiniFornitori', dalMs).forEach(function (o) {
+    if (o.stato !== 'ricevuto' || o.data < da || o.data > a) return;
+    const d = []; (o.righe || []).forEach(function (r) { const v = Number((o.spunte || {})[r.id] || 0); if (v !== Number(r.q || 0)) d.push(r.nome + (r.q ? ' ' + v + ' di ' + r.q : ' non ordinato')); });
+    if (d.length) merce.push((o.nomeFornitore || o.fornitore) + ' (' + o.data + '): ' + d.join(', '));
+  });
+  // HTML
+  const sez = function (t, c) { return '<h3 style="margin:22px 0 8px;font-size:16px;color:#1f1a17">' + t + '</h3>' + c; };
+  const tab = function (h, r) { return '<table style="border-collapse:collapse;width:100%;font-size:14px" cellpadding="6"><tr style="background:#f5f2ec;text-align:left">' + h + '</tr>' + r + '</table>'; };
+  const nomi = Object.keys(pers).sort();
+  const righeOre = nomi.map(function (n) { const p = pers[n];
+    return '<tr><td><b>' + e(n) + '</b></td><td style="text-align:right">' + hm(p.prev) + '</td><td style="text-align:right">' + hm(p.fatte) + '</td><td style="text-align:right;color:' + (p.ritardi ? '#c42a23' : '#888') + '">' + (p.ritardi ? p.ritardi + ' (' + p.minRit + ' min)' : '—') + '</td><td style="text-align:right">' + (p.extra ? hm(p.extra) : '—') + '</td><td style="text-align:right;color:' + (p.mDov && p.mFatte < p.mDov ? '#c42a23' : '#4a7a00') + '">' + (p.mDov ? p.mFatte + '/' + p.mDov : '—') + '</td></tr>'; }).join('');
+  const html = '<div style="font-family:Arial,sans-serif;max-width:680px;color:#1f1a17">'
+    + '<h2 style="margin:0">Settimana ' + e(da.split('-').reverse().join('/')) + ' – ' + e(a.split('-').reverse().join('/')) + '</h2>'
+    + '<p style="color:#6b625b;margin:4px 0 0">Incasso ' + eur(totInc) + ' su obiettivo ' + eur(totObi) + (totObi ? ' (' + Math.round(totInc / totObi * 100) + '%)' : '') + ' · differenza contanti ' + eur(totDiffC) + '</p>'
+    + sez('💶 Incassi e obiettivi', tab('<th>Giorno</th><th style="text-align:right">Incasso</th><th style="text-align:right">Obiettivo</th><th style="text-align:right">Diff. contanti</th>', righeInc))
+    + sez('⏱️ Ore, ritardi, straordinari, mansioni', nomi.length ? tab('<th>Persona</th><th style="text-align:right">Previste</th><th style="text-align:right">Timbrate</th><th style="text-align:right">Ritardi &gt;4\'</th><th style="text-align:right">Oltre fine turno</th><th style="text-align:right">Mansioni</th>', righeOre) : '<p style="color:#888">Nessun turno nella settimana.</p>')
+    + (anom.length ? '<p style="font-size:13px;color:#c42a23">' + anom.map(e).join('<br>') + '</p>' : '')
+    + sez('🛵 Km rider', Object.keys(km).length ? tab('<th>Rider</th><th style="text-align:right">Km</th>', Object.keys(km).sort(function (x, y) { return km[y] - km[x]; }).map(function (n) { return '<tr><td>' + e(n) + '</td><td style="text-align:right">' + Math.round(km[n]) + '</td></tr>'; }).join('')) : '<p style="color:#888">Nessun km registrato.</p>')
+    + sez('📦 Arrivi merce con differenze', merce.length ? '<p style="font-size:14px">' + merce.map(e).join('<br>') + '</p>' : '<p style="color:#888">Nessuna differenza.</p>')
+    + '<p style="font-size:12px;color:#888;margin-top:24px">Straordinari: conta solo l\'uscita oltre 30 min dalla fine del turno, da approvare. Titolari e utenti di prova esclusi. Report automatico ALP HUB.</p></div>';
+  db27Commit_([['report/settimana-' + da, { html: html, da: da, a: a, creato: Date.now() }], ['report/ultimo', { html: html, da: da, a: a, creato: Date.now() }]]);
+  MailApp.sendEmail({ to: REPORT_EMAIL, subject: '📊 Settimana ' + da.slice(8) + '/' + da.slice(5, 7) + ' – ' + a.slice(8) + '/' + a.slice(5, 7) + ' · incasso ' + eur(totInc), htmlBody: html });
+  if (!forza) pr.setProperty('report_lun', lun);
+}
+/** Prova dall'editor: manda subito il report dell'ultima settimana (non segna il lunedì come fatto). */
+function provaReportLunedi() { reportLunedi_(true); }

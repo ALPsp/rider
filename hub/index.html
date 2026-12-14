@@ -189,6 +189,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <section class="view" id="v-gestione">
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
+    <details class="card titolare-only" id="repC"><summary class="row sp" style="cursor:pointer;list-style:none"><h2>📊 Report della settimana</h2><span class="s12 mut" id="repN">ogni lunedì alle 7</span></summary><div id="repH" style="overflow-x:auto;font-size:14px"></div></details>
     <div class="card titolare-only"><div class="row sp"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
     <div class="card titolare-only"><div class="row sp"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
     <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
@@ -430,6 +431,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
     if (capo()) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
+    if (me.r === 'titolare') on(fs.doc(db, 'report', 'ultimo'), d => { const r = d.exists() ? d.data() : null; $('#repH').innerHTML = r ? r.html : '<span class="s13 mut">Il primo report arriva lunedì alle 7.</span>'; if (r) $('#repN').textContent = dataIt(r.da) + ' – ' + dataIt(r.a); });
     if (me.r === 'titolare') { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
     if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
     if (capo()) {
