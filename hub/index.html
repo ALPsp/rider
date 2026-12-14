@@ -240,6 +240,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     <div class="card hide" id="mzLista">
       <div class="row sp"><h2 id="mzListaT"></h2><button class="s13 b8" style="border:none;background:none;color:var(--rosso)" id="mzIndietro">‹ Fornitori</button></div>
       <span class="s12 mut" id="mzListaS"></span>
+      <label class="btn k hide" id="mzRicL" style="display:flex;align-items:center;justify-content:center;height:44px;font-size:14px">🤖 Spunta dalla foto della merce<input type="file" id="mzRic" accept="image/*" capture="environment" class="hide"></label>
       <div id="mzRighe"></div>
       <button class="s13 b8 hide" style="border:none;background:none;color:var(--muted);text-align:left;padding:8px 0" id="mzExtra">+ Arrivato qualcosa non ordinato</button>
       <label class="hide" id="mzNotaL">Nota per il fornitore<input id="mzNota" maxlength="200" placeholder="facoltativa"></label>
@@ -281,6 +282,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbwzKqDFmwR66rYvYyHV4Ih1mdb4jtuXlwYGJskz69RNnCKwuONjjDLgIU8nRQBmYwJf/exec";</script>
 <script src="../fb.js"></script>
+<script src="../comune.js"></script>
 <script src="verifica.js"></script>
 <script>
 (function () {
@@ -647,8 +649,24 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     }
     if (mz.ord) (mz.ord.righe || []).forEach(r => { mz.q[r.id] = 0; });
     $('#mzForn').classList.add('hide'); $('#mzLista').classList.remove('hide'); disegnaRighe(); scrollTo(0, 0);
+    if (mz.ord && mz.fotoMerce) riconosci(mz.fotoMerce);
   };
   $('#mzIndietro').onclick = apriMerce;
+  /* riconoscimento della merce dalla foto (Gemini): spunta da solo quello che vede, poi si controlla a mano */
+  let SEG = null;
+  async function riconosci(dataUrl) {
+    if (!mz.ord || !window.ALP) return;
+    try {
+      if (!SEG) { const d = await F.fs.getDoc(F.fs.doc(F.db, 'segreti', 'app')); SEG = d.exists() ? d.data() : {}; }
+      const l = mz.ord.righe || []; toast('Guardo la foto…');
+      const o = await ALP.leggiFoto(dataUrl, 'merce', SEG.gemini, SEG.modello, l.map(r => r.nome + (r.formato ? ' (' + r.formato + ')' : '') + ' × ' + r.q));
+      let n = 0; (o.trovati || []).forEach(t => { const r = l[Number(t.i)]; if (!r) return; const q = Number(t.q) || 0; mz.q[r.id] = q > 0 && q < r.q ? q : r.q; n++; });
+      disegnaRighe(); tic(true);
+      toast(n ? 'Spuntati ' + n + ' articoli dalla foto: controlla' : 'Non riconosco gli articoli: spunta a mano', !n);
+      if ((o.altri || []).length) mz.extraFoto = o.altri;
+    } catch (e) { toast('Foto non letta: spunta a mano', 1); }
+  }
+  $('#mzRic').onchange = async () => { const f = $('#mzRic').files[0]; if (!f) return; try { const d = await fotoDati(f, 1280); mz.fotoMerce = mz.fotoMerce || d; riconosci(d); } catch (e) { toast('Foto non letta', 1); } };
   function righeCorrenti() { return mz.ord ? mz.ord.righe || [] : (mz.cat || []).map(r => Object.assign({ q: 0 }, r)); }
   function disegnaRighe() {
     const arr = mz.modo === 'arrivo', l = righeCorrenti();
@@ -659,6 +677,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       const qta = `<span class="row" style="gap:6px;flex:none"><button class="btn g" style="height:34px;width:34px;padding:0" data-mzm="${r.id}">−</button><b style="min-width:${arr && mz.ord ? 44 : 22}px;text-align:center">${v}${arr && mz.ord ? ' di ' + r.q : ''}</b><button class="btn g" style="height:34px;width:34px;padding:0" data-mzp="${r.id}">+</button></span>`;
       return `<div class="task ${ok ? 'ok' : ''}" style="gap:8px">${arr && mz.ord ? `<button class="chk" style="background:${ok ? 'var(--lime)' : '#fff'}" data-mzt="${r.id}">${ok ? OK : ''}</button>` : ''}<span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(r.nome)}</span><span class="s12 mut">${esc([r.formato, r.contenuto].filter(String).join(' · '))}</span></span>${qta}</div>`;
     }).join('') + mz.extra.map(x => `<div class="li"><span>➕ ${esc(x.nome)}</span><b>${esc(x.q)}</b></div>`).join('');
+    $('#mzRicL').classList.toggle('hide', !(arr && mz.ord)); $('#mzRicL').style.display = arr && mz.ord ? 'flex' : 'none';
     $('#mzExtra').classList.toggle('hide', !arr); $('#mzNotaL').classList.toggle('hide', arr); $('#mzBollaB').classList.toggle('hide', !arr); $('#mzBollaB').style.display = arr ? 'flex' : 'none';
     $('#mzChiudi').textContent = arr ? '✓ Chiudi arrivo merce' : 'Invia ordine su WhatsApp';
     if (arr) { const d = diff(); $('#mzRiep').textContent = mz.ord ? `${l.filter(r => (mz.q[r.id] || 0) >= r.q).length} di ${l.length} arrivati` + (d.length ? ' · ' + d.length + ' differenze' : '') : l.filter(r => mz.q[r.id]).length + ' articoli segnati'; }

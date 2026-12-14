@@ -163,9 +163,12 @@
     },
 
     /** Lettura veloce della foto con Gemini (Google). tipo: 'ordine' (comanda + scontrino) o 'km' (cruscotto). */
-    async leggiFoto(dataUrl, tipo, chiave, modello) {
+    async leggiFoto(dataUrl, tipo, chiave, modello, elenco) {
       if (!chiave) throw new Error('Lettura foto non attiva');
-      const prompt = tipo === 'km'
+      const prompt = tipo === 'merce'
+        ? 'Foto di merce appena consegnata da un fornitore a una pizzeria (scatoloni, sacchi, confezioni, vaschette). Questo è l\'elenco di quello che era stato ordinato, con un numero davanti: ' +
+          (elenco || []).map((x, i) => i + ') ' + x).join('; ') + '. Per ogni articolo dell\'elenco che vedi nella foto indica quante confezioni conti. Rispondi solo JSON: {"trovati":[{"i":numero dell\'elenco,"q":confezioni contate}],"altri":["prodotti visibili che non sono nell\'elenco"]}. Se non sei sicuro di un articolo non metterlo.'
+        : tipo === 'km'
         ? 'Foto del cruscotto di uno scooter o di un furgone. Leggi il CONTACHILOMETRI TOTALE (il numero più grande, non il parziale/trip). Rispondi solo JSON: {"km": numero intero oppure null}'
         : 'Foto di una COMANDA della pizzeria Amo la Pizza (San Paolo d\'Argon, BG). Lo scontrino fiscale può esserci accanto oppure NO: se manca, leggi tutto dalla sola comanda (la comanda riporta anche prezzi e "Totale"). Estrai i dati e rispondi solo JSON con queste chiavi: ' +
           '{"tipo":"DOMICILIO" o "ASPORTO" o "","numero":"numero ordine dopo N:","cliente":"nome cliente","via":"via e numero civico","paese":"paese (la riga sotto la via, prima del trattino)","telefono":"","previsto":"orario PER LE in formato HH:MM","importo":numero dopo "Totale:",' +
