@@ -739,7 +739,9 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       <div class="row" style="gap:8px"><label style="flex:1">Contanti che ho<input id="cxIn" inputmode="decimal" placeholder="0,00" value="${g.contati != null ? String(g.contati).replace('.', ',') : ''}"></label><button class="btn" style="align-self:flex-end;height:46px" id="cxSalva">Salva</button></div>
       <div class="li"><span>Differenza contanti</span>${tagDiff(dc)}</div>
       ${dc != null && Math.abs(dc) > SOGLIA ? `<div class="s13 b8" style="color:var(--rosso)">${dc < 0 ? 'Mancano ' + eur(-dc) : 'Ci sono ' + eur(dc) + ' in più'}</div>` : ''}
-      <div class="li" style="border:0"><span>Chiusure casse Z-Menù vs incasso (fatture tolte)</span>${tagDiff(g.diffVera)}</div>`;
+      <div class="li"><span>Chiusure casse Z-Menù vs incasso (fatture tolte)</span>${tagDiff(g.diffVera)}</div>
+      ${g.z ? `<div class="li"><span>Incasso nel foglio vs report Z-Menù (${eur(g.z.incasso)})</span>${tagDiff(g.incasso != null && g.z.incasso != null ? Math.round((g.incasso - g.z.incasso) * 100) / 100 : null)}</div>` : ''}
+      ${g.sumupApi != null ? `<div class="li" style="border:0"><span>SumUp nel foglio vs SumUp reale (${eur(g.sumupApi)})</span>${tagDiff(g.sumup != null ? Math.round((g.sumup - g.sumupApi) * 100) / 100 : null)}</div>` : ''}`;
     // settimana: da venerdì (versamento) a oggi
     const v = new Date(); while (v.getDay() !== 5) v.setDate(v.getDate() - 1); const da = ymd(v), prossimo = new Date(v); prossimo.setDate(prossimo.getDate() + 7);
     const sett = gg.filter(x => x.data >= da).map(x => giornoCassa(x.data)), att = sett.reduce((a, x) => a + (x.contantiAttesi || 0), 0), con = sett.reduce((a, x) => a + (x.contati || 0), 0), manc = sett.filter(x => x.contati == null).length;

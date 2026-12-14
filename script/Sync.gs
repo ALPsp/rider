@@ -897,7 +897,19 @@ function hubAvvisiMerce_() {
 /* ---------- CASSA: copia nel database (solo titolari) le ultime 6 settimane del Foglio "MODULO CHIUSURA 2026" ---------- */
 const CASSA_FOGLIO = '1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E';
 function hubCassa_() {
-  const sh = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1'), v = sh.getDataRange().getValues();
+  const sh = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1'), v = sh.getDataRange().getValues(), fx = sh.getDataRange().getFormulas();
+  // dati automatici: report Z-Menù (PDF del mattino) e SumUp (Foglio "SUMUP AMO LA PIZZA" › Riepilogo giorni)
+  const zr = cassaZmenu_(), su = cassaSumup_();
+  for (let i = 2; i < v.length; i++) {
+    if (!(v[i][0] instanceof Date)) continue;
+    const k = Utilities.formatDate(v[i][0], 'Europe/Rome', 'yyyy-MM-dd'), z = zr[k];
+    if (!z || z.incasso == null) continue;
+    const vuota = function (c) { return v[i][c] === '' && !fx[i][c]; };
+    if (!vuota(23)) continue;                                   // l'incasso c'è già: non tocco niente di quel giorno
+    const metti = function (c, x) { if (x != null && vuota(c)) { sh.getRange(i + 1, c + 1).setValue(x); v[i][c] = x; } };
+    metti(23, z.incasso); metti(24, z.bancomat); metti(25, su[k] != null ? su[k] : z.ponyPos); metti(26, z.deliveroo);
+  }
+  SpreadsheetApp.flush();
   // i contanti contati scritti nell'app (Andrea e Meris) vanno nella colonna "CONTANTI CHE HO" del Foglio
   const app = hubLista_('cassa');
   for (let i = 2; i < v.length; i++) {
@@ -914,7 +926,51 @@ function hubCassa_() {
       incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]), nonRiscossi: n(r[27]), uscite: n(r[28]),
       contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]), differenza: n(r[38]),
       diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,
-      note: String(r[39] || '').slice(0, 200) });
+      note: String(r[39] || '').slice(0, 200), z: zr[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] || null, sumupApi: su[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] == null ? null : su[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] });
   }
   db27Commit_([['report/cassa', { giorni: giorni, fonte: 'MODULO CHIUSURA 2026' }]]);
+}
+
+
+/** Legge i PDF "REPORT DEL GIORNO gg-mm-aaaa" di Z-Menù (cartella su Drive) degli ultimi 10 giorni. Ogni PDF si legge una volta sola. */
+const CASSA_ZMENU_CARTELLA = '1WT6ptLdGa7rZF11zBJNf6HI6Gwpe1tIn';
+function cassaZmenu_() {
+  const pr = PropertiesService.getScriptProperties(), mem = JSON.parse(pr.getProperty('cassa_z') || '{}'), out = {};
+  const cart = DriveApp.getFolderById(CASSA_ZMENU_CARTELLA);
+  for (let g = 1; g <= 10; g++) {
+    const d = new Date(Date.now() - g * 864e5), k = Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd');
+    if (mem[k]) { out[k] = mem[k]; continue; }
+    const it = cart.getFilesByName('REPORT DEL GIORNO ' + Utilities.formatDate(d, 'Europe/Rome', 'dd-MM-yyyy') + '.pdf');
+    if (!it.hasNext()) continue;
+    let t = '';
+    try {
+      const doc = Drive.Files.create({ name: 'ocr-zmenu', mimeType: MimeType.GOOGLE_DOCS }, it.next().getBlob(), { ocrLanguage: 'it' });
+      t = DocumentApp.openById(doc.id).getBody().getText(); DriveApp.getFileById(doc.id).setTrashed(true);
+    } catch (e) { console.log('Z-Menù ' + k + ': ' + e); continue; }
+    out[k] = mem[k] = cassaLeggiZ_(t);
+  }
+  Object.keys(mem).forEach(function (k) { if (!out[k]) delete mem[k]; });
+  pr.setProperty('cassa_z', JSON.stringify(mem));
+  return out;
+}
+function cassaLeggiZ_(t) {
+  t = String(t).replace(/\r/g, '');
+  const num = function (re, testo) { const m = (testo || t).match(re); return m ? Math.round(Number(m[m.length - 1].replace(',', '.')) * 100) / 100 : null; };
+  const pag = (t.split(/\nPagamenti\s*\n/)[1] || '').split(/Carte di credito/)[0];
+  const voce = function (n) { return num(new RegExp(n + '\\s+\\d+\\s+(-?\\d+[.,]\\d{2})'), pag) || 0; };
+  return { incasso: num(/Totale Giornaliero\s+(-?\d+[.,]\d{2})/), bancomat: voce('CC BANCOMAT'), ponyPos: voce('PONY POS'), deliveroo: voce('DELIVEROO BONIFICO'),
+    contanti: voce('CONTANTI'), ponyContante: voce('PONY CONTANTE'), nonRiscosso: num(/Importo non riscosso\s+(-?\d+[.,]\d{2})/) };
+}
+/** SumUp: totale incassato con carte per giorno (Foglio "SUMUP AMO LA PIZZA", scheda Riepilogo giorni). */
+function cassaSumup_() {
+  const out = {};
+  try {
+    SpreadsheetApp.openById('1EYtocMjDwkLLw673KQ9nYiBxMNX4gnpEQgRJ9cD-WcM').getSheetByName('Riepilogo giorni').getDataRange().getValues().slice(1).forEach(function (r) {
+      let d = r[0];
+      if (!(d instanceof Date)) { const m = String(d).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return; d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12); }
+      const x = typeof r[2] === 'number' ? r[2] : Number(String(r[2]).replace(',', '.'));
+      if (!isNaN(x)) out[Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd')] = Math.round(x * 100) / 100;
+    });
+  } catch (e) { console.log('SumUp: ' + e); }
+  return out;
 }
