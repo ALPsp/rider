@@ -926,7 +926,9 @@ function hubCassa_() {
     const w = SpreadsheetApp.openById(CASSA_FOGLIO).getSheetByName('Foglio1').getDataRange().getValues();
     for (let i = 2; i < w.length; i++) {
       const r = w[i], d = r[0]; if (!(d instanceof Date) || d < da || d > oggi) continue;
-      const k = kd(d);
+      const k = kd(d), j = giorni.findIndex(function (g) { return g.data === k; });
+      if (j >= 0 && giorni[j].incasso != null) continue;               // il Foglio nuovo ha già quel giorno: vale quello
+      if (j >= 0) giorni.splice(j, 1);
       giorni.push({ data: k, op: String(r[2] || '').replace('(vuoto)', ''), incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]),
         nonRiscossi: n(r[27]), uscite: n(r[28]), contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]),
         diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,

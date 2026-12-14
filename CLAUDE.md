@@ -68,7 +68,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Prezzi, costi, fatture in raccolte separate visibili solo ai titolari. Food cost oggi nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (id 1qus5JtV4pdLXR4Q-IirQAJXwO98Ye9cnR9R7Gz-XeyU).
 
 ## Cassa (titolari)
-- Foglio "CHIUSURA 2027" id `1r6Ou_58Lbcis2juvt1-Kh5lHInUQDFW6SGIlEIMV8qc` (schede Chiusura, Riepilogo mesi, Fondi e regole): lo script (`hubCassa_` in Sync.gs, ogni 15 min)
+- Foglio "CHIUSURA 2027" id `1r6Ou_58Lbcis2juvt1-Kh5lHInUQDFW6SGIlEIMV8qc` (schede Chiusura dal 1/12/2026, Riepilogo mesi, Fondi e regole; Andrea fa la chiusura ogni mattina 8–10): lo script (`hubCassa_` in Sync.gs, ogni 15 min)
   riempie i giorni vuoti da report Z-Menù (PDF "REPORT DEL GIORNO" su Drive) e SumUp, scrive i contanti contati dall'app (Firebase `cassa/<data>`), copia in `report/cassa`.
 - "MODULO CHIUSURA 2026" (`1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E`) è archivio: SOLO LETTURA, non scriverci mai.
 - Fondi fissi: busta rider 500, cassaforte 500 (solo Andrea), cassettone 560; rider 80,05 € a testa, restituiti.
