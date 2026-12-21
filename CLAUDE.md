@@ -80,7 +80,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - QR tavoli: `clienti/#tavolo-1` … `#tavolo-9`.
 - La stessa raccolta `prodotti` va usata dall'app presa ordini della cassa. ATTENZIONE: `carica2027()` in Sync.gs sovrascrive per intero i
   documenti `prodotti` (cancellerebbe foto e ingredienti): prima di rilanciarla va cambiata per aggiornare solo i suoi campi.
-- Nome e cognome obbligatori per tutti (anche al tavolo). "Ti serve la fattura?" in cassa: prima solo la P.IVA; se trovata compila da sola nome e sede, se no chiede nome azienda, tipo, sede, email, codice univoco (facoltativo), telefono; la fattura la emette la pizzeria. Ricerca nel VIES: funzione pronta in `script/VerificaIva.gs`, DA PUBBLICARE nello script; finché manca l'app fa solo il controllo del numero.
+- Nome e cognome obbligatori per tutti (anche al tavolo). "Ti serve la fattura?" in cassa: prima solo la P.IVA; se trovata compila da sola nome e sede, se no chiede nome azienda, tipo, sede, email, codice univoco (facoltativo), telefono; la fattura la emette la pizzeria. Ricerca nel VIES: `verificaIva` in Sync.gs, pubblicata il 21/12/2026 (deployment versione 16; per tornare indietro scegliere la 15).
 - Ancora da fare: login vero, ordini in `comande`, punti sul server (servono regole Firestore nuove, solo con ok di Andrea).
 
 ## Prodotti (`hub/prodotti/`, solo titolari) — scheda prodotto unica
