@@ -72,3 +72,12 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
   riempie i giorni vuoti da report Z-Menù (PDF "REPORT DEL GIORNO" su Drive) e SumUp, scrive i contanti contati dall'app (Firebase `cassa/<data>`), copia in `report/cassa`.
 - "MODULO CHIUSURA 2026" (`1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E`) è archivio: SOLO LETTURA, non scriverci mai.
 - Fondi fissi: busta rider 500, cassaforte 500 (solo Andrea), cassettone 560; rider 80,05 € a testa, restituiti.
+
+## App clienti (`clienti/`) — VERSIONE DI PROVA, gli ordini non partono
+- `menu.js` + `dati.js` = menù di partenza, allergeni, calorie; `app.js` = tutto il resto. Sul sito legge in diretta la raccolta `prodotti`
+  (prezzo, attivo, foto, ingredienti, pomodoro, mozzarella, descrizione); `prodotti/_INGREDIENTI` = prezzo e disponibilità degli ingredienti.
+- Gestione menù: Profilo → Gestione menù, solo se nello stesso browser si è entrati nell'hub come titolare.
+- QR tavoli: `clienti/#tavolo-1` … `#tavolo-9`.
+- La stessa raccolta `prodotti` va usata dall'app presa ordini della cassa. ATTENZIONE: `carica2027()` in Sync.gs sovrascrive per intero i
+  documenti `prodotti` (cancellerebbe foto e ingredienti): prima di rilanciarla va cambiata per aggiornare solo i suoi campi.
+- Ancora da fare: login vero, ordini in `comande`, punti sul server (servono regole Firestore nuove, solo con ok di Andrea).

@@ -1,0 +1,14 @@
+{
+ "name": "Amo la Pizza",
+ "short_name": "Amo la Pizza",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#bf3a33",
+ "lang": "it",
+ "icons": [
+  { "src": "../hub/icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
+  { "src": "../hub/icone/icona-512.png", "sizes": "512x512", "type": "image/png" }
+ ]
+}
