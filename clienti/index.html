@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Amo la Pizza App clienti</title>
 <meta name="claude:search" content="Bozza dell'app clienti di una pizzeria: accesso, punti e premi, menù con foto, allergeni e calorie indicative, pizza da comporre, carrello, prenotazione del tavolo, ordine dal tavolo con QR e stato della consegna. Ha una pagina per gestire prezzi, foto e disponibilità. Stile vetro, rosso e lime. Simile a un'app di food delivery.">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#bf3a33"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="../hub/icone/icona-180.png">
@@ -61,6 +61,13 @@ nav{display:flex;gap:4px;padding:6px;border-radius:30px}nav button{flex:1;min-he
 #avviso{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--ink);color:#fff;border-radius:22px;padding:11px 18px;font-weight:800;opacity:0;pointer-events:none;transition:.2s;z-index:11;max-width:90vw;text-align:center}#avviso.on{opacity:1;transform:translate(-50%,0)}
 .cade{animation:cade .3s ease-out}@keyframes cade{from{transform:translateY(-26px);opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* niente zoom, gesti */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{touch-action:pan-x pan-y;overscroll-behavior-x:none}button,nav,.testa{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input:not([type=checkbox]),textarea,select{font-size:16px!important}#lista{touch-action:pan-y}#foglio{overscroll-behavior:contain}
+.righe>.scorri{position:relative;display:block;padding:0;overflow:hidden;touch-action:pan-y;background:#fff}.scorri.mv{background:#c6413c}.scorri .su{display:flex;align-items:center;gap:12px;padding:10px;background:#fff;border-radius:22px;position:relative}
+.scorri .via{position:absolute;inset:0 0 0 auto;width:var(--w,96px);color:#fff;font-weight:800;text-align:center;visibility:hidden}.scorri.mv .via{visibility:visible}
+nav button.on em{position:static;margin-left:-2px}
+#avviso.tasto.on{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 18px}#avviso button{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,255,255,.18);font-weight:800}
 </style></head><body>
 <div class="prova">Bozza: gli ordini non arrivano in pizzeria</div>
 <div id="app"></div><div class="piede" id="piede"></div><div class="velo" id="velo" data-a="chiudi"></div><div id="foglio" class="v" role="dialog" aria-modal="true" aria-label="Scheda prodotto"></div><div id="avviso" role="status"></div>
