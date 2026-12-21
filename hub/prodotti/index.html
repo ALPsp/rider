@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Prodotti · ALP HUB</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--lime:#ccd231;--rosso:#bf3a33;--ink:#302f31;--muto:#625c57;--linea:#e8e2dc;--giallo:#fff1c9;--verde:#1d7a45}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(../sfondo.jpg) center top/450px}
+h1,h2,h3,b.n{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.15;margin:0}h1{font-size:24px}h2{font-size:21px}h3{font-size:18px}p{margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:left}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.v{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 1px #fff,0 8px 24px rgba(60,40,30,.1)}
+.prova{background:var(--ink);color:#fff;text-align:center;font-size:13px;font-weight:700;padding:5px 10px}
+header{position:sticky;top:0;z-index:4;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}header>*{max-width:1100px;margin-inline:auto}.r{display:flex;align-items:center;gap:12px}.r>.t{flex:1}header img{height:38px}
+main{max-width:1100px;margin:auto;padding:16px 16px 90px}
+.sch{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-top:10px}.chip{flex:none;min-height:44px;padding:8px 15px;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);font-weight:700;font-size:15px}.chip.on{background:var(--ink);color:#fff}
+.gr{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.pr{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.95);border-radius:22px;padding:10px;box-shadow:0 4px 14px rgba(60,40,30,.09);width:100%}.pr .t{flex:1}.pr b.n{display:block;font-size:17px}.f{width:76px;height:76px;border-radius:16px;background:#fff center/contain no-repeat;flex:none}.off{opacity:.5}
+.muto{color:var(--muto);font-size:14px}.tag{display:inline-block;font-weight:800;font-size:14px;border-radius:12px;padding:2px 10px;background:#e4f3e9;color:#14592f}.tag.m{background:var(--giallo);color:#6b4e00}.tag.a{background:#fde1de;color:#8f231c}
+.box{background:rgba(255,255,255,.96);border-radius:24px;padding:16px;box-shadow:0 5px 16px rgba(60,40,30,.09);margin-bottom:14px}.due{display:grid;gap:14px;align-items:start}@media(min-width:820px){.due{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.gf{height:210px;border-radius:18px;background:#fff center/contain no-repeat;margin-bottom:12px}
+label{display:block;font-weight:800;font-size:15px;margin-bottom:12px}input,select{display:block;width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--linea);border-radius:14px;background:#fff;margin-top:4px;font-size:16px}
+.num{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.num div{background:#f6f7e3;border-radius:16px;padding:10px 12px}.num strong{display:block;font:600 21px/1.2 Fredoka,sans-serif}
+.ric{display:grid;grid-template-columns:minmax(0,1fr) 92px 66px 44px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linea)}.ric input{margin:0;text-align:right}.ric .e{text-align:right;font-weight:800;font-size:15px}.x{width:44px;height:44px;border-radius:50%;background:#fdeeea;text-align:center;font-size:20px;line-height:1}
+.avv{background:var(--giallo);color:#5c4300;border-radius:16px;padding:11px 14px;font-weight:700;font-size:15px;margin-bottom:12px}
+.btn{width:100%;min-height:52px;border-radius:26px;background:var(--rosso);color:#fff;font:600 17px Fredoka,sans-serif;text-align:center;padding:0 18px}.btn.b{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--linea)}
+.sw{flex:none;min-width:86px;min-height:44px;border-radius:22px;text-align:center;font-weight:800;background:#eee7e1;padding:0 12px}.sw.on{background:var(--lime)}
+.ing{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:10px;align-items:center;background:rgba(255,255,255,.95);border-radius:20px;padding:10px 12px;box-shadow:0 4px 14px rgba(60,40,30,.08)}.ing input{margin:0;text-align:right}
+#av{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-weight:800;border-radius:22px;padding:11px 18px;opacity:0;transition:.2s;pointer-events:none;max-width:92vw;text-align:center;z-index:9}#av.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+html{-webkit-text-size-adjust:100%}html,body{touch-action:pan-x pan-y}input,textarea,select{font-size:16px!important}
+#barra{position:fixed;inset:auto 0 0;z-index:6;padding:0 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}#barra .btn{display:block;max-width:560px;margin:auto;pointer-events:auto;box-shadow:0 8px 24px rgba(60,20,15,.35)}#av{bottom:92px;z-index:9}header a.x{display:grid;place-items:center;color:var(--ink);text-decoration:none}textarea{display:block;width:100%;min-height:76px;padding:10px 12px;border:2px solid var(--linea);border-radius:14px;margin-top:4px;font:inherit}
+</style><script>for(const n of ["gesturestart","gesturechange"])document.addEventListener(n,e=>e.preventDefault(),{passive:false})</script></head><body>
+<header class="v" id="testa"></header><main id="m"></main><div id="av" role="status"></div>
+<div id="barra"></div>
+<script src="../../clienti/menu.js"></script><script src="../../clienti/dati.js"></script><script src="ingredienti.js"></script><script src="../../fb2.js"></script><script src="app.js"></script></body></html>

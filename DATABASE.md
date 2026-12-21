@@ -58,7 +58,7 @@ Flusso: **ordine** (cosa manca rispetto alla scorta) → **bolla** (cosa è arri
 | Raccolta | Cosa contiene | Legge | Scrive |
 |---|---|---|---|
 | `prodotti/{id}` | il menù unico: codice Z-Menù, nome, categoria, descrizione, allergeni, prezzo, prezzo nel menù, varianti, attivo, foto, ingredienti, pomodoro, mozzarella; `_INGREDIENTI` = prezzi e disponibilità degli ingredienti | tutti (anche app clienti) | T |
-| `ricette/{prodottoId}` | righe `{articolo, grammi o pezzi}`; base impasto: 1 kg farina, 600 g acqua, 30 g olio, 30 g sale, 3 g lievito | T | T |
+| `ricette/{prodottoId}` | righe `{ingrediente, quantita}` (grammi o pezzi), `costoDiretto` (prodotti senza ricetta), `costoVisto`, `storiaPrezzi`; `_INGREDIENTI` = costi, fornitori, allergeni, disponibilità | T | T |
 | `foodCost/{prodottoId}` | calcolato: costo ingredienti, food cost %, data calcolo | T | script |
 
 Il food cost oggi è nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (schede FOOD COST, FC RICETTE, FC INGREDIENTI):

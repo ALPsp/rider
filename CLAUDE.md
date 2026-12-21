@@ -76,8 +76,15 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 ## App clienti (`clienti/`) — VERSIONE DI PROVA, gli ordini non partono
 - `menu.js` + `dati.js` = menù di partenza, allergeni, calorie; `app.js` = tutto il resto. Sul sito legge in diretta la raccolta `prodotti`
   (prezzo, attivo, foto, ingredienti, pomodoro, mozzarella, descrizione); `prodotti/_INGREDIENTI` = prezzo e disponibilità degli ingredienti.
-- Gestione menù: Profilo → Gestione menù, solo se nello stesso browser si è entrati nell'hub come titolare.
+- Gestione: NON più qui, si fa in `hub/prodotti/`. `prodotti/{id}.finito` = contiene un ingrediente finito (non ordinabile).
 - QR tavoli: `clienti/#tavolo-1` … `#tavolo-9`.
 - La stessa raccolta `prodotti` va usata dall'app presa ordini della cassa. ATTENZIONE: `carica2027()` in Sync.gs sovrascrive per intero i
   documenti `prodotti` (cancellerebbe foto e ingredienti): prima di rilanciarla va cambiata per aggiornare solo i suoi campi.
 - Ancora da fare: login vero, ordini in `comande`, punti sul server (servono regole Firestore nuove, solo con ok di Andrea).
+
+## Prodotti (`hub/prodotti/`, solo titolari) — scheda prodotto unica
+- Un solo posto per prezzo, foto, ricetta in grammi, costi, disponibilità; un Salva aggiorna insieme `prodotti/{id}` (pubblico) e `ricette/{id}` (titolari).
+- Costi ingredienti: `ricette/_INGREDIENTI` (`ingredienti.{NOME}` = c, u, f, a, k, st stima, da fonte, fin finito). Se manca si parte da `foodCost/_INGREDIENTI`.
+- **IL SITO È PUBBLICO: mai mettere costi, fornitori o grammi nei file del repo** (`ingredienti.js` ha solo unità, allergeni, calorie, chiave dell'app clienti).
+- Regola di Andrea: il prezzo di vendita non cambia MAI da solo; se i costi salgono compare solo "Proposta di aumento" (confronto con `costoVisto`).
+- Da ora la fonte è il database, non più le schede FC del Foglio. NON rilanciare `carica2027()`: sovrascrive prodotti e ricette.

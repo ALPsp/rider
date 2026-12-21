@@ -11,11 +11,11 @@ const COPERTINE = { pizze:'foto/andrea.jpg', burger:'foto/crispyno.jpg', poke:'f
 
 /* Modifiche fatte in "Gestione menù": documenti menu/<id prodotto> e menu/ing-<ingrediente> */
 function applica(doc) {
-  for (const x of TUTTI) { const m = doc[x.id] || {}, o = ORIG[x.id]; x.p = typeof m.p === 'number' ? m.p : o.p; x.on = m.on !== false; x.foto = /^(\/_blob\/|data:image\/(jpeg|png);base64,|foto\/|https:\/\/alpsp\.github\.io\/rider\/clienti\/foto\/)[^'"()\s<>]+$/.test(m.foto || '') ? m.foto : o.foto;
+  for (const x of TUTTI) { const m = doc[x.id] || {}, o = ORIG[x.id]; x.p = typeof m.p === 'number' ? m.p : o.p; x.on = m.on !== false; x.fin = !!m.fin; x.foto = /^(\/_blob\/|data:image\/(jpeg|png);base64,|foto\/|https:\/\/alpsp\.github\.io\/rider\/clienti\/foto\/)[^'"()\s<>]+$/.test(m.foto || '') ? m.foto : o.foto;
     if (x.c === 'pizze') { x.i = Array.isArray(m.i) ? m.i.filter(k => ING[k]) : [...o.i]; x.pom = m.pom ?? o.pom; x.moz = m.moz ?? o.moz; } else { x.d = typeof m.d === 'string' ? m.d : o.d; x.i = x.d ? x.d.split(',').map(t => t.trim()).filter(Boolean) : []; } }
   FINITI.clear(); for (const k in ING) { const m = doc['ing-' + k] || {}; ING[k][1] = typeof m.p === 'number' ? m.p : ING0[k]; if (m.on === false) FINITI.add(k); }
 }
-const disponibile = x => x.on && !(x.c === 'pizze' && x.i.some(k => FINITI.has(k)));
+const disponibile = x => x.on && !x.fin && !(x.c === 'pizze' && x.i.some(k => FINITI.has(k)));
 
 /* ---------- allergeni ---------- maiuscola = contiene, minuscola = può contenere (dipende dalla marca: va letta l'etichetta) */
 const NOMI_AL = { G:'glutine', L:'latte', U:'uova', P:'pesce', C:'crostacei', M:'molluschi', N:'frutta a guscio', S:'soia', E:'sesamo', T:'senape', D:'sedano', F:'solfiti', A:'arachidi', I:'lupini' };
