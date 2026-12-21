@@ -108,7 +108,7 @@ function doGet(e) {
 function api_() {
   return { riderStato: riderStato, riderFotoCruscotto: riderFotoCruscotto, riderConfermaKm: riderConfermaKm, riderScansiona: riderScansiona,
     riderAggiungi: riderAggiungi, riderTogli: riderTogli, riderParto: riderParto, riderConsegnato: riderConsegnato, riderRientrato: riderRientrato,
-    riderPosizione: riderPosizione, riderIndicazioni: riderIndicazioni, riderVersa: riderVersa, hubDati: hubDati, geocodifica: geocodifica, hubNomi: hubNomi, hubAccedi: hubAccedi };
+    riderPosizione: riderPosizione, riderIndicazioni: riderIndicazioni, riderVersa: riderVersa, hubDati: hubDati, geocodifica: geocodifica, hubNomi: hubNomi, verificaIva: verificaIva, hubAccedi: hubAccedi };
 }
 function doPost(e) {
   let out;
