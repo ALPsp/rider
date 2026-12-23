@@ -912,6 +912,7 @@ function hubCassa_() {
     const vuota = function (col) { return v[i][col] === '' && !fx[i][col]; };
     const metti = function (col, x) { if (x != null && vuota(col)) { sh.getRange(i + 1, col + 1).setValue(x); v[i][col] = x; } };
     if (z && z.incasso != null && vuota(4)) { metti(4, z.incasso); metti(5, z.bancomat); metti(6, su[k] != null ? su[k] : z.ponyPos); metti(7, z.deliveroo); metti(21, z.ponyPos); }
+    if (z && z.nonRiscosso != null) metti(8, z.nonRiscosso);          // non riscossi: tolti dai contanti attesi
     if (c && typeof c.contati === 'number' && Math.abs(Number(v[i][13] || 0) - c.contati) > 0.004 && !fx[i][13]) { sh.getRange(i + 1, 14).setValue(c.contati); v[i][13] = c.contati; }
   }
   SpreadsheetApp.flush();
@@ -921,7 +922,7 @@ function hubCassa_() {
     const k = kd(d);
     giorni.push({ data: k, op: [r[2], r[3]].filter(String).join(' / '), incasso: n(r[4]), bancomat: n(r[5]), sumup: n(r[6]), deliveroo: n(r[7]),
       nonRiscossi: n(r[8]), fatture: n(r[9]), uscite: n(r[10]), contantiAttesi: n(r[12]), contati: n(r[13]), chiusureCasse: n(r[18]), diffVera: n(r[19]),
-      note: String(r[11] || '').slice(0, 200), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2027' });
+      note: String(r[11] || '').slice(0, 200), nrNote: String(r[20] || '').slice(0, 400), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2027' });
   }
   // 2026: solo lettura per gli ultimi giorni dell'anno
   if (da.getFullYear() < 2027) {
@@ -934,10 +935,12 @@ function hubCassa_() {
       giorni.push({ data: k, op: String(r[2] || '').replace('(vuoto)', ''), incasso: n(r[23]), bancomat: n(r[24]), sumup: n(r[25]), deliveroo: n(r[26]),
         nonRiscossi: n(r[27]), uscite: n(r[28]), contantiAttesi: n(r[29]), contati: n(r[31]), fatture: n(r[32]), chiusureCasse: n(r[37]),
         diffVera: typeof r[37] === 'number' && typeof r[23] === 'number' ? Math.round((r[37] - (r[23] - (Number(r[32]) || 0))) * 100) / 100 : null,
-        note: String(r[39] || '').slice(0, 200), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2026' });
+        note: String(r[39] || '').slice(0, 200), nrNote: (String(r[11] || '') + ' ' + String(r[22] || '')).trim().slice(0, 400), z: zr[k] || null, sumupApi: su[k] == null ? null : su[k], foglio: '2026' });
     }
   }
-  db27Commit_([['report/cassa', { giorni: giorni, fonte: 'CHIUSURA 2027 (+ archivio 2026 in sola lettura)' }]]);
+  const cl = SpreadsheetApp.openById(CASSA_2027).getSheetByName('Clienti a fattura');
+  const clienti = cl ? cl.getDataRange().getValues().slice(1).map(function (r) { return String(r[0]).trim(); }).filter(String) : [];
+  db27Commit_([['report/cassa', { giorni: giorni, clienti: clienti, fonte: 'CHIUSURA 2027 (+ archivio 2026 in sola lettura)' }]]);
 }
 
 /** Legge i PDF "REPORT DEL GIORNO gg-mm-aaaa" di Z-Menù (cartella su Drive) degli ultimi 10 giorni. Ogni PDF si legge una volta sola. */

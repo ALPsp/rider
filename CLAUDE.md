@@ -71,6 +71,8 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Foglio "CHIUSURA 2027" id `1r6Ou_58Lbcis2juvt1-Kh5lHInUQDFW6SGIlEIMV8qc` (schede Chiusura dal 1/12/2026, Riepilogo mesi, Fondi e regole; Andrea fa la chiusura ogni mattina 8–10): lo script (`hubCassa_` in Sync.gs, ogni 15 min)
   riempie i giorni vuoti da report Z-Menù (PDF "REPORT DEL GIORNO" su Drive) e SumUp, scrive i contanti contati dall'app (Firebase `cassa/<data>`), copia in `report/cassa`.
 - "MODULO CHIUSURA 2026" (`1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E`) è archivio: SOLO LETTURA, non scriverci mai.
+- Non riscossi: da Z-Menù (colonna I del Foglio), tolti dai contanti attesi. Cliente: `cassa/<data>.nr` = [{c, e}]; se manca si leggono le note "NR Cliente 10,60 €" (colonna U → `nrNote`).
+  Elenco clienti: scheda "Clienti a fattura" + `cassa/_clienti`. Fatture di fine mese: `cassa/fatture-<aaaa-mm>`. Mai i nomi dei clienti nel repo (è pubblico).
 - Fondi fissi: busta rider 500, cassaforte 500 (solo Andrea), cassettone 560; rider 80,05 € a testa, restituiti.
 
 ## App clienti (`clienti/`) — VERSIONE DI PROVA, gli ordini non partono
