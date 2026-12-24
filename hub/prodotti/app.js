@@ -97,7 +97,10 @@ addEventListener('beforeunload', e => { if (cambiata()) e.preventDefault(); });
 /* ---------- ingresso: solo titolari (lo controllano anche le regole del database) ---------- */
 (async () => { disegna(); if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) return location.replace('../');
   const uid = await FB.uid(); if (!uid) { stato = 'rete'; return disegna(); } let dentro = false;
-  FB.doc('staffAccessi/' + uid, d => { const v = !!d && String(d.rr || d.r || '').split(',').includes('titolare'); if (!v) { stato = 'no'; E = null; D.prod = []; D.ing = {}; return disegna(); } io = d.nome || ''; if (dentro) return; dentro = true; stato = 'carico'; const m = l => Object.fromEntries(l.map(({ id, ...x }) => [id, x]));
-    FB.lista('prodotti', null, l => { DB.prod = m(l); unisci(); }); FB.lista('ricette', null, l => { DB.ric = m(l); unisci(); }); FB.doc('foodCost/_INGREDIENTI', x => { DB.vecchi = x; unisci(); }); }); })();
+  const m = l => Object.fromEntries(l.map(({ id, ...x }) => [id, x])), F = await FB.avvia(); let stopP = null;
+  const via = () => { stato = 'no'; E = null; D.prod = []; D.ing = {}; disegna(); }, apri = d => { io = d.nome || ''; if (dentro) return; dentro = true; stato = 'carico';
+    FB.lista('prodotti', null, l => { DB.prod = m(l); unisci(); }); FB.lista('ricette', null, l => { DB.ric = m(l); unisci(); }); FB.doc('foodCost/_INGREDIENTI', x => { DB.vecchi = x; unisci(); }); };
+  FB.doc('staffAccessi/' + uid, d => { if (stopP) { stopP(); stopP = null; } if (!d || !d.nome) return via(); if (String(d.rr || d.r || '').split(',').includes('titolare')) return apri(d);
+    stopP = F.fs.onSnapshot(F.fs.doc(F.db, 'permessi', d.nome), s => { if (s.exists() && s.data().prod === true) return dentro && stato === 'no' ? location.reload() : apri(d); via(); }, via); }); })();
 window.__p = { calcola, proposta, D, DB, get E() { return E; }, get stato() { return stato; } };
 }

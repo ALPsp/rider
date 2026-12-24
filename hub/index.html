@@ -69,6 +69,12 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 .hide{display:none!important}
 .li{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid #f0ebe3;gap:8px}
 .li:last-child{border-bottom:none}
+#pmW{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:start}#pmN{display:flex;flex-direction:column;gap:4px}
+#pmN button{border:none;background:none;text-align:left;padding:8px 10px;border-radius:14px;min-height:48px;font-size:15px;font-weight:800;line-height:1.15;color:var(--ink);overflow-wrap:anywhere}#pmN small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+#pmN button[aria-pressed=true]{background:var(--ink);color:#fff}#pmN button[aria-pressed=true] small{color:#ddd5cb}
+.pmB{border:2px solid var(--line);background:none;border-radius:16px;padding:10px 12px;text-align:left;min-height:60px;width:100%;margin-top:8px;color:var(--ink);display:flex;flex-direction:column;justify-content:center}
+.pmB b{font-size:15px;line-height:1.15}.pmB small{font-size:12px;color:var(--muted)}.pmB i{font-style:normal;font-size:12px;font-weight:800;color:#8a130d}.pmB[aria-checked=false] b{color:var(--muted)}
+.pmB[aria-checked=true]{background:var(--lime);border-color:var(--lime)}.pmB[aria-checked=true] small{color:#3c3f00}
 </style>
 <style>/* niente zoom: schermo sempre fermo e a misura */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}input,select,textarea{font-size:16px!important}</style>
 <script>document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
@@ -113,34 +119,34 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   <!-- OGGI -->
   <section class="view on" id="v-oggi">
-    <a href="../rider/" class="card hide" id="consegneBtn" style="background:var(--lime);flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h6l3-7h3M9 7h4l2 3"/></svg><span style="flex:1;font-size:17px;font-weight:800">Consegne</span><span class="s13 b8">Apri ›</span></a>
-    <button class="card hide" id="cassaBtn" data-go="cassa" style="flex-direction:row;align-items:center;gap:12px;border:none;text-align:left;width:100%"><span style="font-size:26px">💶</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Cassa</span><span class="s12 mut" id="cassaSub">contanti e chiusure</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></button>
-    <a href="prodotti/" class="card hide" id="prodBtn" style="flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><span style="font-size:26px">🍕</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Prodotti</span><span class="s12 mut">prezzi, ricette, food cost, disponibilità</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></a>
-    <div class="card hide" id="merceBtn" style="flex-direction:row;gap:8px;padding:12px"><button class="btn k" style="flex:1;height:48px;font-size:15px" data-mz="arrivo">📦 Arrivo merce</button><button class="btn g" style="flex:1;height:48px;font-size:15px" data-mz="ordine">📝 Nuovo ordine</button></div>
+    <a href="../rider/" class="card hide" id="consegneBtn" data-p="cons" style="background:var(--lime);flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h6l3-7h3M9 7h4l2 3"/></svg><span style="flex:1;font-size:17px;font-weight:800">Consegne</span><span class="s13 b8">Apri ›</span></a>
+    <button class="card hide" id="cassaBtn" data-p="cassa" data-go="cassa" style="flex-direction:row;align-items:center;gap:12px;border:none;text-align:left;width:100%"><span style="font-size:26px">💶</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Cassa</span><span class="s12 mut" id="cassaSub">contanti e chiusure</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></button>
+    <a href="prodotti/" class="card hide" id="prodBtn" data-p="prod" style="flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><span style="font-size:26px">🍕</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Prodotti</span><span class="s12 mut">prezzi, ricette, food cost, disponibilità</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></a>
+    <div class="card hide" id="merceBtn" style="flex-direction:row;gap:8px;padding:12px"><button class="btn k" style="flex:1;height:48px;font-size:15px" data-mz="arrivo" data-p="arr">📦 Arrivo merce</button><button class="btn g" style="flex:1;height:48px;font-size:15px" data-mz="ordine" data-p="ord">📝 Nuovo ordine</button></div>
     <div class="card hide" id="notBanner" style="background:var(--ink);color:#fff;flex-direction:row;align-items:center;gap:12px"><span style="flex:1;font-size:14px;font-weight:700">Attiva le notifiche per i promemoria di timbratura</span><button class="btn" style="height:40px;font-size:14px;background:var(--lime);color:var(--ink)" id="notBtn">Attiva</button></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:12px">
       <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
         <span class="lab">IL TUO TURNO</span>
         <span id="turnoOre" style="font-family:Fredoka;font-size:22px;line-height:26px;font-weight:600">—</span>
         <span class="s13 mut" id="turnoRuolo"></span>
-        <span class="s12 b8 row" style="gap:6px;color:#4a4d00" id="gpsTxt"><i class="dot"></i><span>Posizione al momento della timbratura</span></span>
+        <span class="s12 b8 row" style="gap:6px;color:#4a4d00" id="gpsTxt" data-p="timbra"><i class="dot"></i><span>Posizione al momento della timbratura</span></span>
       </div>
-      <div class="ring">
+      <div class="ring" data-p="timbra">
         <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="68" fill="none" stroke="#f4f6cc" stroke-width="10"/><circle id="arc" cx="74" cy="74" r="68" fill="none" stroke="#cbd300" stroke-width="10" stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"/></svg>
         <button class="tb" id="tb"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span class="l" id="tbL">Timbra</span><span class="h" id="tbH">tieni premuto 2 s</span></button>
       </div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px">
+    <div data-p="sett" style="display:flex;flex-direction:column;gap:8px">
       <div class="row sp"><h2>La tua settimana</h2><button class="b8 s13" style="border:none;background:none;color:var(--rosso)" data-go="turni">Tutti i turni</button></div>
       <div class="strip" id="strip"></div>
       <div class="card" style="padding:10px 14px;border-radius:16px;flex-direction:row;justify-content:space-between" ><span class="b8 s13" id="selG"></span><span class="mut s13" id="selD"></span></div>
     </div>
-    <div class="card">
+    <div class="card" data-p="mans">
       <div class="row sp"><button data-go="mansioni" class="row" style="border:none;background:none;padding:0;gap:4px"><h2>Mansioni di oggi</h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c42a23" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><span class="s13 b8 mut" id="mCont"></span></div>
       <div class="bar"><i id="mBar" style="width:3%"></i></div>
       <div id="mBreve"></div>
     </div>
-    <a href="../manuale/" class="card" style="flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c42a23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6M9 12h4"/></svg><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Formazione</span><span class="s12 mut">Manuale e quiz per imparare le app</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></a>
+    <a href="../manuale/" class="card" data-p="form" style="flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c42a23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6M9 12h4"/></svg><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Formazione</span><span class="s12 mut">Manuale e quiz per imparare le app</span></span><span class="s13 b8" style="color:var(--rosso)">Apri ›</span></a>
   </section>
 
   <!-- MANSIONI -->
@@ -188,6 +194,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   <!-- GESTIONE (titolari e responsabili) -->
   <section class="view" id="v-gestione">
+    <button class="card hide" id="permBtn" data-go="permessi" style="flex-direction:row;align-items:center;gap:12px;border:none;text-align:left;width:100%"><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Permessi app</span><span class="s12 mut">scegli chi vede cosa</span></span><span class="s13 b8" style="color:var(--rosso)">Apri</span></button>
     <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
     <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <details class="card titolare-only" id="repC"><summary class="row sp" style="cursor:pointer;list-style:none"><h2>📊 Report della settimana</h2><span class="s12 mut" id="repN">ogni lunedì alle 7</span></summary><div id="repH" style="overflow-x:auto;font-size:14px"></div></details>
@@ -270,6 +277,11 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     <span class="s12 mut" style="padding:0 6px" id="cxFonte"></span>
   </section>
 
+  <!-- PERMESSI APP (solo Andrea) -->
+  <section class="view" id="v-permessi">
+    <div id="pmW"><div id="pmN" role="group" aria-label="Persone"></div><div class="card" id="pmP"><h2 id="pmT"></h2><span class="s13 mut" id="pmR"></span><div id="pmS"></div><button class="btn g hide" id="pmZ" style="height:44px;font-size:14px">Rimetti come da ruolo</button></div></div>
+  </section>
+
   <!-- PROFILO -->
   <section class="view" id="v-profilo">
     <div class="card"><h2 id="pNome"></h2><span class="mut s13" id="pRuolo"></span></div>
@@ -315,6 +327,17 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   const oggi = () => ymd(new Date());
   const fascia = () => (new Date().getHours() * 60 + new Date().getMinutes()) < 15 * 60 + 30 ? 'pranzo' : 'cena';
   const capo = () => me && (me.r === 'titolare' || me.r === 'responsabile');
+  /* ---------- PERMESSI: ognuno parte da quelli del suo ruolo; Andrea cambia i singoli blocchi da Gestione > Permessi app (Firestore permessi/<nome>, solo le differenze) ---------- */
+  const PB = ['timbra', 'sett', 'mans', 'form', 'bach'], PRUOLO = { responsabile: PB.concat('arr', 'ord', 'squa'), cassiere: PB, rider: PB };
+  const daRuolo = (rr, id) => rr[0] === 'titolare' ? id !== 'cons' && id !== 'cassaS' : id === 'cons' ? rr[0] === 'rider' : rr.some(r => (PRUOLO[r] || PB).includes(id));
+  const puo = id => { if (!me) return false; const rr = [].concat(me.rr || me.r), p = me.p || {}; return rr[0] !== 'titolare' && typeof p[id] === 'boolean' ? p[id] : daRuolo(rr, id); };
+  const ANDREA = 'Andrea Colnago', VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
+  function applicaPermessi() {
+    if (!puo('cassa')) { cassaRep = null; cassaConte = {}; } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
+    const v = ($$('.view').find(x => x.classList.contains('on')) || { id: 'v-oggi' }).id.slice(2);
+    disegnaNav(); if (VISTE[v] && !VISTE[v]()) vai('oggi'); else $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
+    render();
+  }
 
   async function api(fn, a) {
     const u = await Promise.race([FB.uid(), new Promise(r => setTimeout(() => r(null), 6000))]);
@@ -352,15 +375,25 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     F.fs.onSnapshot(F.fs.doc(F.db, 'staffAccessi/' + F.uid), s => {
       if (s.exists()) {
         const d = s.data(), nuovo = !me || me.nome !== d.nome;
-        me = { nome: d.nome, r: d.r, rr: String(d.rr || d.r).split(',') }; localStorage.setItem('hub_me', JSON.stringify(me));
-        if (nuovo) entra(); else ascolta();
+        me = { nome: d.nome, r: d.r, rr: String(d.rr || d.r).split(','), p: me && me.nome === d.nome ? me.p : {} }; localStorage.setItem('hub_me', JSON.stringify(me));
+        if (nuovo) entra(); else { applicaPermessi(); ascolta(); }
+        ascoltaPermessi();
       } else { me = null; localStorage.removeItem('hub_me'); show('login'); loginInit(); }
     }, () => { if (!cache) { show('login'); loginInit(); } });
   }
 
+  let stopP = null, nomeP = '';
+  function ascoltaPermessi() {
+    if (nomeP === me.nome) return; if (stopP) stopP(); nomeP = me.nome;
+    stopP = F.fs.onSnapshot(F.fs.doc(F.db, 'permessi', nomeP), s => {
+      const p = s.exists() ? s.data() : {}; if (!me || me.nome !== nomeP || JSON.stringify(p) === JSON.stringify(me.p || {})) return;
+      me.p = p; localStorage.setItem('hub_me', JSON.stringify(me)); applicaPermessi(); ascolta();
+    }, e => { console.log(e); nomeP = ''; });
+  }
+
   function entra() {
     if (localStorage.getItem('hub_face') && !sessionStorage.getItem('hub_ok')) { $('#lockchi').textContent = me.nome.split(' ')[0]; show('lock'); return; }
-    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); $('#consegneBtn').classList.toggle('hide', me.r !== 'rider'); $('#merceBtn').classList.toggle('hide', !capo()); $('#cassaBtn').classList.toggle('hide', me.r !== 'titolare'); $('#prodBtn').classList.toggle('hide', me.r !== 'titolare');
+    show('app'); disegnaNav(); intestazione(); ascolta(); render(); statoNotifiche(); 
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { if (F) salvaToken().then(statoNotifiche, () => {}); }, 3000);
     sorpresa();
   }
@@ -429,20 +462,21 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     else on(fs.doc(db, 'staffOrari', me.nome), d => { orari = d.exists() ? { [me.nome]: d.data() } : {}; calcolaTurni(); });
     on(q('richieste', fs.where('nome', '==', me.nome)), s => { rMie = {}; s.forEach(d => { rMie[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
     on(q('richieste', fs.where('sostituto', '==', me.nome)), s => { rSost = {}; s.forEach(d => { rSost[d.id] = Object.assign({ id: d.id }, d.data()); }); renderRichieste(); });
-    if (capo()) on(q('richieste', fs.where('stato', 'in', me.r === 'titolare' ? ['attesa_resp', 'attesa_titolare', 'segnalata'] : ['attesa_resp', 'attesa_titolare'])), s => { rAp = {}; s.forEach(d => { rAp[d.id] = Object.assign({ id: d.id }, d.data()); }); renderApprova(); });
-    on(q('messaggi', fs.where('gruppo', 'in', gruppiMiei()), fs.where('stato', '==', 'pubblicato')), s => { msg = {}; s.forEach(d => { msg[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
-    on(q('messaggi', fs.where('autore', '==', me.nome)), s => { msgMiei = {}; s.forEach(d => { msgMiei[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
+    if (puo('squa')) on(q('richieste', fs.where('stato', 'in', me.r === 'titolare' ? ['attesa_resp', 'attesa_titolare', 'segnalata'] : ['attesa_resp', 'attesa_titolare'])), s => { rAp = {}; s.forEach(d => { rAp[d.id] = Object.assign({ id: d.id }, d.data()); }); renderApprova(); });
+    if (puo('bach')) on(q('messaggi', fs.where('gruppo', 'in', gruppiMiei()), fs.where('stato', '==', 'pubblicato')), s => { msg = {}; s.forEach(d => { msg[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
+    if (puo('bach')) on(q('messaggi', fs.where('autore', '==', me.nome)), s => { msgMiei = {}; s.forEach(d => { msgMiei[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
     if (me.r === 'titolare') on(q('messaggi', fs.where('stato', '==', 'attesa')), s => { msgAttesa = {}; s.forEach(d => { msgAttesa[d.id] = Object.assign({ id: d.id }, d.data()); }); renderBacheca(); });
     on(fs.collection(db, 'staffEccezioni'), s => { ecc = {}; s.forEach(d => { ecc[d.id] = d.data(); }); calcolaTurni(); renderEcc(); });
     on(q('timbrature', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { timbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); render(); });
-    on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
+    if (puo('mans') || puo('squa')) on(fs.collection(db, 'mansioni'), s => { mansioni = {}; s.forEach(d => { mansioni[d.id] = Object.assign({ id: d.id }, d.data()); }); render(); renderGestione(); });
     on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
-    if (capo()) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
+    if (puo('arr') || puo('ord')) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
     if (me.r === 'titolare') on(fs.doc(db, 'report', 'ultimo'), d => { const r = d.exists() ? d.data() : null; $('#repH').innerHTML = r ? r.html : '<span class="s13 mut">Il primo report arriva lunedì alle 7.</span>'; if (r) $('#repN').textContent = dataIt(r.da) + ' – ' + dataIt(r.a); });
     if (me.r === 'titolare') on(fs.collection(db, 'fatture'), s => { fatture = {}; s.forEach(d => { fatture[d.id] = Object.assign({ id: d.id }, d.data()); }); renderPrezzi(); });
-    if (me.r === 'titolare') { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
+    if (me.nome === ANDREA && me.r === 'titolare') on(fs.collection(db, 'permessi'), s => { permD = {}; permS = []; s.forEach(d => { if (d.id === '_STAFF') { try { permS = JSON.parse(d.data().l); } catch (e) {} } else permD[d.id] = d.data(); }); renderPermessi(); });
+    if (puo('cassa')) { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
     if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
-    if (capo()) {
+    if (puo('squa')) {
       on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
       on(q('spunte', fs.where('data', '==', oggi())), s => { tutteSpunte = {}; s.forEach(d => { tutteSpunte[d.id] = d.data(); }); renderGestione(); });
     }
@@ -483,16 +517,19 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   /* ---------- NAVIGAZIONE ---------- */
   function disegnaNav() {
-    const voci = capo() ? ['oggi', 'turni', 'bacheca', 'gestione', 'profilo'] : ['oggi', 'mansioni', 'turni', 'bacheca', 'profilo'];
+    const voci = (puo('squa') ? ['oggi', 'turni', 'bacheca', 'gestione', 'profilo'] : ['oggi', 'mansioni', 'turni', 'bacheca', 'profilo']).filter(v => !VISTE[v] || VISTE[v]());
     const nomi = { oggi: 'Oggi', mansioni: 'Mansioni', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo' };
     $('#nav').innerHTML = voci.map(v => `<button data-go="${v}" class="${v === 'oggi' ? 'on' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6b625b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[v]}</svg>${nomi[v]}</button>`).join('');
     $('#editor').classList.toggle('hide', me.r !== 'titolare'); $$('.titolare-only').forEach(x => x.classList.toggle('hide', me.r !== 'titolare'));
+    $$('[data-p]').forEach(x => x.classList.toggle('hide', !puo(x.dataset.p))); $('#merceBtn').classList.toggle('hide', !VISTE.merce()); $('#permBtn').classList.toggle('hide', !(me.r === 'titolare' && VISTE.permessi()));
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) vai(b.dataset.go); });
   function vai(v) {
+    if (VISTE[v] && !VISTE[v]()) v = 'oggi';
     $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
     $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
-    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Cassa' }[v] || '';
+    $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Cassa', permessi: 'Permessi app' }[v] || '';
+    if (v === 'permessi') renderPermessi();
     if (v === 'cassa') renderCassa();
     if (v === 'profilo') profilo();
     if (v === 'bacheca') renderBacheca();
@@ -633,9 +670,43 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#tbL').textContent = tipo === 'entrata' ? 'Entrata ' + hm(new Date(now)) : 'Uscita ' + hm(new Date(now));
     $('#tbH').textContent = tipo === 'entrata' ? 'Buon lavoro!' : 'A presto!';
     toast(tipo === 'entrata' ? 'Entrata registrata alle ' + hm(new Date(now)) : 'Uscita registrata alle ' + hm(new Date(now)));
-    if (me.r === 'rider' && localStorage.getItem('rider_nome')) setTimeout(() => { location.href = '../rider/'; }, 1800);   // prima timbra, poi va avanti: foto del cruscotto
+    if (me.r === 'rider' && puo('cons') && localStorage.getItem('rider_nome')) setTimeout(() => { location.href = '../rider/'; }, 1800);   // prima timbra, poi va avanti: foto del cruscotto
     setTimeout(() => { arc.style.strokeDashoffset = C; renderTurno(); }, 2500);
   }
+
+  /* ---------- PERMESSI APP (solo Andrea): si salvano subito in permessi/<nome>; chi ha l'app aperta li vede cambiare in diretta ---------- */
+  const PSEZ = [['Per tutti', [['timbra', 'Timbratura', 'entrata e uscita'], ['sett', 'La tua settimana', 'i suoi turni e le richieste'], ['mans', 'Mansionario', 'solo le sue mansioni'], ['form', 'Formazione', 'manuale e quiz'], ['bach', 'Bacheca', 'i messaggi dei suoi gruppi']]],
+    ['Lavoro', [['cons', 'Consegne', 'app rider'], ['arr', 'Arrivo merce', 'foto della bolla e spunte'], ['ord', 'Nuovo ordine', 'ordini ai fornitori'], ['squa', 'Squadra', 'presenze, richieste, mansioni non fatte']]],
+    ['Soldi e prezzi', [['cassaS', 'Cassa per cassiere', 'in arrivo'], ['cassa', 'Cassa completa', 'incassi, contanti, chiusure', 1], ['prod', 'Prodotti', 'prezzi, ricette, food cost', 1]]]];
+  let permD = {}, permS = [], permN = '';
+  const permSu = (p, id) => { const v = (permD[p.n] || {})[id]; return p.r[0] !== 'titolare' && typeof v === 'boolean' ? v : daRuolo(p.r, id); };
+  const permFermo = (p, id) => p.r[0] === 'titolare' || id === 'cassaS' || (id === 'cons' && !p.r.includes('rider'));
+  function renderPermessi() {
+    if (!$('#v-permessi').classList.contains('on')) return;
+    const p = permS.find(x => x.n === permN) || permS.find(x => x.r[0] !== 'titolare') || permS[0];
+    $('#pmP').classList.toggle('hide', !p); if (!p) { $('#pmN').textContent = 'Carico i nomi…'; return; }
+    permN = p.n; const primi = permS.map(x => x.n.split(' ')[0]);
+    $('#pmN').innerHTML = permS.map(x => { const n = Object.keys(permD[x.n] || {}).length, f = x.n.split(' ')[0]; return `<button data-pmn="${esc(x.n)}" aria-pressed="${x === p}">${esc(primi.filter(y => y === f).length > 1 ? x.n : f)}<small>${esc(RUOLI[x.r[0]] || x.r[0])}${n ? ' · ' + n + (n === 1 ? ' cambio' : ' cambi') : ''}</small></button>`; }).join('');
+    $('#pmT').textContent = p.n; $('#pmR').textContent = p.r[0] === 'titolare' ? 'Titolare · vede sempre tutto' : 'Tocca un blocco per accenderlo o spegnerlo';
+    $('#pmS').innerHTML = PSEZ.map(([t, l]) => `<span class="lab" style="display:block;margin-top:12px;font-size:13px">${t}</span>` + l.map(([id, n, d, soldi]) => { const su = permSu(p, id), f = permFermo(p, id); return `<button class="pmB" role="switch" data-pmb="${id}" aria-checked="${su}" ${f ? 'disabled' : ''}><b>${n}</b><small>${id === 'cons' && f ? 'solo per i rider' : d}</small>${soldi && su && !f ? '<i>Attenzione: vede i soldi</i>' : ''}</button>`; }).join('')).join('');
+    $('#pmZ').classList.toggle('hide', !Object.keys(permD[p.n] || {}).length);
+  }
+  async function permSalva(n, o) {
+    if (!F) return toast('Non collegato: riprova', 1);
+    const r = F.fs.doc(F.db, 'permessi', n);
+    try { await (Object.keys(o).length ? F.fs.setDoc(r, o) : F.fs.deleteDoc(r)); toast('Salvato'); } catch (e) { console.log(e); toast('Non salvato: riprova', 1); }
+  }
+  $('#v-permessi').addEventListener('click', e => {
+    const a = e.target.closest('[data-pmn]'), b = e.target.closest('[data-pmb]'), p = permS.find(x => x.n === permN);
+    if (a) { permN = a.dataset.pmn; renderPermessi(); scrollTo(0, 0); return; }
+    if (e.target.closest('#pmZ')) { permSalva(permN, {}); return; }
+    if (!b || !p || permFermo(p, b.dataset.pmb)) return;
+    const id = b.dataset.pmb, su = !permSu(p, id), o = Object.assign({}, permD[p.n] || {});
+    if (su && id === 'cassa' && !confirm(p.n + ' vedrà incassi, contanti e chiusure, e potrà scrivere i contanti contati. Accendo?')) return;
+    if (su && id === 'prod' && !confirm(p.n + ' vedrà ricette e costi, e potrà cambiare i prezzi di vendita. Accendo?')) return;
+    if (su === daRuolo(p.r, id)) delete o[id]; else o[id] = su;
+    permSalva(p.n, o);
+  });
 
   /* ---------- FORNITORI: nuovo ordine e arrivo merce ---------- */
   const FORN = [['laura-catering', 'Laura Catering'], ['santoriello', 'Santoriello'], ['silvagel', 'Silvagel'], ['vismara', 'Vismara'], ['metro', 'Metro'], ['cartorobica', 'Cartorobica'], ['eredi-pulizia', 'Eredi pulizia'], ['amazon', 'Amazon']];
@@ -647,7 +718,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     let q = 0.7, d = c.toDataURL('image/jpeg', q); while (d.length > 850000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
     return d;
   }
-  document.addEventListener('click', e => { const b = e.target.closest('[data-mz]'); if (!b) return; mz = { modo: b.dataset.mz }; apriMerce(); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-mz]'); if (!b || !puo(b.dataset.mz === 'arrivo' ? 'arr' : 'ord')) return; mz = { modo: b.dataset.mz }; apriMerce(); });
   function apriMerce() {
     vai('merce'); $('#titolo').textContent = mz.modo === 'arrivo' ? 'Arrivo merce' : 'Nuovo ordine';
     $('#mzForn').classList.remove('hide'); $('#mzLista').classList.add('hide');
@@ -953,7 +1024,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   });
   function tagDiff(d) { if (d == null) return '<span class="s12 mut">—</span>'; const ok = Math.abs(d) <= SOGLIA; return `<span class="s12 b8" style="white-space:nowrap;flex-shrink:0;padding:3px 9px;border-radius:999px;background:${ok ? 'var(--lime2)' : '#fdecea'};color:${ok ? '#4a4d00' : 'var(--rosso)'}">${d > 0 ? '+' : ''}${eur(d)}</span>`; }
   function renderCassa() {
-    if (!me || me.r !== 'titolare') return;
+    if (!puo('cassa')) return;
     const gg = ((cassaRep || {}).giorni || []).filter(g => g.incasso).sort((a, b) => b.data.localeCompare(a.data));
     const ieri = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
     if (gg.length) { const g0 = giornoCassa(gg[0].data); $('#cassaSub').textContent = 'ultimo: ' + dataIt(g0.data) + ' · ' + (g0.contati != null ? 'contati ' + eur(g0.contati) : 'mancano i contanti contati'); }
@@ -993,7 +1064,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 
   /* ---------- GESTIONE ---------- */
   function renderGestione() {
-    if (!capo()) return;
+    if (!puo('squa')) return;
     const ult = {}; tutteTimbr.forEach(t => { ult[t.nome] = t; });
     const dentro = Object.values(ult).filter(t => t.tipo === 'entrata');
     $('#presN').textContent = dentro.length;
@@ -1174,7 +1245,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#banca').innerHTML = v.length ? v.map(n => saldo[n] < 0 ? `Devi <b>${-saldo[n]} h</b> a ${esc(n)}` : `${esc(n)} ti deve <b>${saldo[n]} h</b>`).join('<br>') + '<br><span class="s12 mut">Da pareggiare entro fine mese.</span>' : '<span class="mut">Tutto in pari.</span>';
   }
   function renderApprova() {
-    if (!capo()) return;
+    if (!puo('squa')) return;
     const l = Object.values(rAp).filter(r => me.r === 'titolare' || r.stato === 'attesa_resp').sort((a, b) => a.creata - b.creata);
     $('#apN').textContent = l.length;
     $('#apL').innerHTML = l.length ? l.map(r => rigaR(r, btns(r.id, r.tipo === 'malattia' ? 'Presa visione' : me.r === 'titolare' ? 'Conferma' : 'Approva'))).join('') : '<span class="s13 mut">Niente da approvare.</span>';

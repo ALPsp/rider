@@ -573,6 +573,7 @@ function hubOrario() {
     hubArchiviaFoto_();
     hubCopiaOrari_();
     hubRevoca_();
+    try { hubStaffPermessi_(); } catch (e) { console.log('Permessi: ' + e); }
     pr.setProperty('hub_t', String(ora));
     try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
     try { reportLunedi_(); } catch (e) { console.log('Report lunedì: ' + (e && e.stack || e)); }
@@ -663,13 +664,13 @@ function hubPromemoria() {
       const ini = hhmm_(p[0]), fin = hhmm_(p[1]), k = 'hp_' + n + '_' + p[0];
       if (m >= ini - 3 && m < ini && !c.get(k + 'a')) {
         c.put(k + 'a', '1', 21600);
-        hubPush_(n, 'Ricordati di timbrare', 'Il tuo turno inizia alle ' + p[0] + '. Tieni premuto il pulsante per 4 secondi.');
+        if (hubPuo_(n, 'timbra', true)) hubPush_(n, 'Ricordati di timbrare', 'Il tuo turno inizia alle ' + p[0] + '. Tieni premuto il pulsante per 4 secondi.');
       }
       if (m >= fin + 20 && m < fin + 30 && !c.get(k + 'u')) {
         c.put(k + 'u', '1', 21600);
         if (!timbr) timbr = hubTimbratureOggi_(oggi);
         const mie = timbr.filter(function (x) { return x.nome === n && x.ms >= hubMs_(oggi, ini - 120); }), ult = mie[mie.length - 1];
-        if (!ult || ult.tipo !== 'uscita') hubPush_(n, 'Non hai timbrato?', 'Il turno è finito alle ' + p[1] + ': ricordati di timbrare l\'uscita.');
+        if ((!ult || ult.tipo !== 'uscita') && hubPuo_(n, 'timbra', true)) hubPush_(n, 'Non hai timbrato?', 'Il turno è finito alle ' + p[1] + ': ricordati di timbrare l\'uscita.');
       }
     });
   });
@@ -778,13 +779,28 @@ function hubRevoca_() {
     else if (ok[0] !== a.r || ok.join(',') !== (a.rr || a.r)) fbScrivi_('staffAccessi/' + uid, { nome: a.nome, r: ok[0], rr: ok.join(',') });   // ruoli cambiati nella scheda Staff
   });
 }
+/** Elenco persone attive e ruoli per la pagina "Permessi app" di Andrea (permessi/_STAFF). Niente PIN. */
+function hubStaffPermessi_() {
+  const ord = ['titolare', 'responsabile', 'cassiere', 'rider'], pr = PropertiesService.getScriptProperties();
+  const l = hubRighe_('Staff').filter(function (r) { return String(r.Nome).trim() && String(r.Attivo).toUpperCase() !== 'NO'; })
+    .map(function (r) { const rr = String(r.Ruolo || 'cassiere').toLowerCase().split(/[,;\s]+/).filter(String); return { n: String(r.Nome), r: rr.length ? rr : ['cassiere'] }; })
+    .sort(function (a, b) { return (ord.indexOf(a.r[0]) - ord.indexOf(b.r[0])) || a.n.localeCompare(b.n); });
+  const j = JSON.stringify(l); if (pr.getProperty('perm_staff') === j) return;
+  if (fbScrivi_('permessi/_STAFF', { l: j }) < 300) pr.setProperty('perm_staff', j);
+}
+/** Un permesso della persona (permessi/<nome>); se Andrea non l'ha cambiato vale "base". */
+function hubPuo_(nome, id, base) {
+  const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/permessi/' + encodeURIComponent(nome), { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) return base;
+  const f = (JSON.parse(r.getContentText()).fields || {})[id]; return f && typeof f.booleanValue === 'boolean' ? f.booleanValue : base;
+}
 /** Ogni notte alle 3: copia di sicurezza dei dati dell'hub su Drive (cartella "ALP HUB – Backup", ultimi 30 giorni). */
 function hubBackup() {
   const pr = PropertiesService.getScriptProperties();
   let cart = null; try { cart = DriveApp.getFolderById(pr.getProperty('hub_backup')); } catch (e) {}
   if (!cart) { cart = DriveApp.createFolder('ALP HUB – Backup'); pr.setProperty('hub_backup', cart.getId()); }
   const dati = {};
-  ['staffOrari', 'staffEccezioni', 'mansioni', 'richieste', 'messaggi', 'verifiche', 'timbrature', 'spunte'].forEach(function (c) { dati[c] = hubLista_(c); });
+  ['staffOrari', 'staffEccezioni', 'mansioni', 'richieste', 'messaggi', 'verifiche', 'timbrature', 'spunte', 'permessi'].forEach(function (c) { dati[c] = hubLista_(c); });
   Object.keys(dati.richieste).forEach(function (k) { delete dati.richieste[k].img; });   // niente certificati nel backup
   cart.createFile('backup-hub-' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd') + '.json', JSON.stringify(dati), 'application/json');
   const f = cart.getFiles(), tutti = []; while (f.hasNext()) tutti.push(f.next());

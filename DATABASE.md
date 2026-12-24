@@ -21,6 +21,7 @@ Legenda accessi: **T** = titolari · **R** = responsabili · **C** = cassieri ·
 
 | Raccolta | Cosa contiene | Legge | Scrive |
 |---|---|---|---|
+| `permessi/{nome}` | blocchi dell'app accesi/spenti per la persona, solo se diversi dal ruolo; `_STAFF` = elenco nomi e ruoli | la persona (solo il suo), Andrea | Andrea (`_STAFF`: script) |
 | `persone/{id}` *(nuova)* | anagrafica unica: nome, ruoli `[titolare, responsabile, cassiere, rider, pizzaiolo, cucina]`, attivo, telefono, data assunzione | T, R (solo nome e ruoli) | T |
 | `sessioni/{uid}` *(nuova, sostituirà `accessi` e `staffAccessi`)* | telefono abilitato dopo nome + PIN: persona, ruoli | il telefono stesso | script |
 | `accessi/{uid}` *(esistente, app rider/centrale)* | resta finché le app rider e centrale non usano `sessioni` | il telefono stesso | script |

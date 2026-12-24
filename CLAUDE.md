@@ -63,6 +63,10 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Regole: raggio GPS 50 m, tieni premuto 2 s (con vibrazione), posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
 
+- Permessi app (Gestione, SOLO Andrea): blocchi `timbra sett mans form bach cons arr ord squa cassa prod`. `permessi/<nome>` contiene solo le differenze dal ruolo (true/false); base dei ruoli in `daRuolo()` (hub/index.html)
+  e in `puo(k, base)` (firestore.rules): se si cambia una, cambiare anche l'altra. `permessi/_STAFF` = nomi e ruoli, lo scrive `hubStaffPermessi_` ogni 15 min. I titolari vedono sempre tutto. `cassaS` (cassa per cassiere) è da costruire.
+  Formazione e Consegne nascondono solo il pulsante (manuale e app rider hanno un loro indirizzo). Regole di prima: `script/firestore-prima-dei-permessi.rules`.
+
 - Rifiuti (calendario comune 2027, senza pannolini e assorbenti per scelta di Andrea): `rifiutiDel(g)`, copia uguale in `hub/index.html` e `script/Sync.gs`. Notifica alle 17:30 della sera prima a rider di turno la sera + tutti i responsabili;
   mansione automatica fissata in alto 17:30–18:30 (spunta `mid: 'rifiuti'`). Vale SOLO per il 2027: a dicembre serve il calendario nuovo.
 

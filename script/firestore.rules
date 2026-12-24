@@ -36,7 +36,7 @@ service cloud.firestore {
     match /hub/{doc} { allow read: if hub(); }
 
     match /config/{d} { allow read: if dentro(); }
-    match /segreti/{d} { allow read: if dentro() || resp(); allow write: if hub(); }   // resp(): l'hub usa la lettura foto (arrivo merce)
+    match /segreti/{d} { allow read: if dentro() || puo('arr', haRuolo('responsabile')); allow write: if hub(); }   // arr: l'hub usa la lettura foto (arrivo merce)
 
     match /consegne/{id} {
       allow read: if hub() || (rider() && (resource.data.rider == io() || scambioPerMe(id)));
@@ -91,9 +91,24 @@ service cloud.firestore {
     function titolare() { return staff() && sa().r == 'titolare'; }
     function capo() { return staff() && (sa().r == 'titolare' || sa().r == 'responsabile'); }
 
+    // PERMESSI APP: permessi/<nome> = solo i blocchi diversi dal ruolo (true/false). Li cambia solo Andrea. I titolari vedono sempre tutto.
+    function haRuolo(x) { return x in sa().get('rr', sa().r).split(','); }
+    function puo(k, base) { return staff() && (haRuolo('titolare')
+      || (exists(/databases/$(db)/documents/permessi/$(chi())) ? get(/databases/$(db)/documents/permessi/$(chi())).data.get(k, base) : base)); }
+    function squadra() { return staff() && puo('squa', haRuolo('responsabile')); }
+    function merce() { return staff() && (puo('arr', haRuolo('responsabile')) || puo('ord', haRuolo('responsabile'))); }
+    function andrea() { return titolare() && chi() == 'Andrea Colnago'; }
+    match /permessi/{nome} {
+      allow read: if staff() && (nome == chi() || andrea());
+      allow delete: if andrea() && nome != '_STAFF';
+      allow create, update: if andrea() && nome != '_STAFF'
+        && request.resource.data.keys().hasOnly(['timbra', 'sett', 'mans', 'form', 'bach', 'cons', 'arr', 'ord', 'squa', 'cassa', 'prod'])
+        && request.resource.data.values().hasOnly([true, false]);
+    }
+
     match /staffAccessi/{u} { allow read: if request.auth != null && request.auth.uid == u; }
     match /staffOrari/{nome} {
-      allow read: if staff() && (capo() || nome == chi());
+      allow read: if staff() && (nome == chi() || squadra());
       allow write: if titolare();
     }
     match /staffEccezioni/{giorno} {
@@ -101,40 +116,40 @@ service cloud.firestore {
       allow write: if titolare();
     }
     match /timbrature/{id} {
-      allow read: if staff() && (capo() || resource.data.nome == chi());
-      allow create: if staff() && request.resource.data.nome == chi()
+      allow read: if staff() && (resource.data.nome == chi() || squadra());
+      allow create: if staff() && puo('timbra', true) && request.resource.data.nome == chi()
         && request.resource.data.tipo in ['entrata', 'uscita']
         && request.resource.data.keys().hasOnly(['nome', 'r', 'tipo', 'quando', 'ms', 'agg', 'data', 'lat', 'lng', 'acc', 'dist', 'off', 'prova'])
         && request.resource.data.quando == request.time;
     }
     match /mansioni/{id} {
-      allow read: if staff();
+      allow read: if staff() && (puo('mans', true) || squadra());
       allow write: if titolare();
     }
     match /spunte/{id} {
-      allow read: if staff() && (capo() || resource.data.nome == chi());
-      allow create: if staff() && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
+      allow read: if staff() && (resource.data.nome == chi() || squadra());
+      allow create: if staff() && puo('mans', true) && request.resource.data.nome == chi() && id.matches('^[0-9-]+__.*');
       allow delete: if staff() && (titolare() || resource.data.nome == chi());
     }
     // richieste: cambio turno, ferie, permesso, malattia (la malattia la vedono solo il dipendente e i titolari)
     match /richieste/{id} {
       allow read: if staff() && (titolare() || resource.data.nome == chi() || resource.data.get('sostituto', '') == chi()
-        || (capo() && resource.data.stato in ['attesa_resp', 'attesa_titolare', 'confermata', 'rifiutata', 'annullata']));
-      allow create: if staff() && request.resource.data.nome == chi()
+        || (squadra() && resource.data.stato in ['attesa_resp', 'attesa_titolare', 'confermata', 'rifiutata', 'annullata']));
+      allow create: if staff() && puo('sett', true) && request.resource.data.nome == chi()
         && request.resource.data.tipo in ['cambio', 'ferie', 'permesso', 'malattia']
         && request.resource.data.stato == (request.resource.data.tipo == 'cambio' ? 'attesa_sostituto' : (request.resource.data.tipo == 'malattia' ? 'segnalata' : 'attesa_resp'))
         && (!('img' in request.resource.data) || request.resource.data.img.size() < 900000);
       allow update: if staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'storia', 'agg'])
         && (titolare()
-          || (capo() && resource.data.tipo != 'malattia' && resource.data.stato == 'attesa_resp' && request.resource.data.stato in ['attesa_titolare', 'rifiutata'])
+          || (squadra() && resource.data.tipo != 'malattia' && resource.data.stato == 'attesa_resp' && request.resource.data.stato in ['attesa_titolare', 'rifiutata'])
           || (resource.data.get('sostituto', '') == chi() && resource.data.stato == 'attesa_sostituto' && request.resource.data.stato in ['attesa_resp', 'rifiutata'])
           || (resource.data.nome == chi() && resource.data.stato in ['attesa_sostituto', 'attesa_resp', 'attesa_titolare'] && request.resource.data.stato == 'annullata'));
     }
     // bacheca: gruppi generale / casse / rider / responsabili; i messaggi dei non titolari partono dopo la conferma di Andrea
     function gruppi() { return sa().r == 'rider' ? ['generale', 'rider'] : (sa().r == 'cassiere' ? ['generale', 'casse'] : ['generale', 'casse', 'rider', 'responsabili']); }
     match /messaggi/{id} {
-      allow read: if staff() && (titolare() || resource.data.autore == chi() || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()));
-      allow create: if staff() && request.resource.data.autore == chi() && request.resource.data.gruppo in gruppi()
+      allow read: if staff() && puo('bach', true) && (titolare() || resource.data.autore == chi() || (resource.data.stato == 'pubblicato' && resource.data.gruppo in gruppi()));
+      allow create: if staff() && puo('bach', true) && request.resource.data.autore == chi() && request.resource.data.gruppo in gruppi()
         && request.resource.data.testo is string && request.resource.data.testo.size() <= 800
         && request.resource.data.stato == (titolare() ? 'pubblicato' : 'attesa')
         && (titolare() || request.resource.data.importante == false);
@@ -174,27 +189,27 @@ service cloud.firestore {
     match /prezzi/{id} { allow read, write: if tit(); }
     match /fatture/{id} { allow read, write: if tit(); }
     // per fare l'ordine ai responsabili basta l'elenco della merce di ogni fornitore (solo nomi e unità, niente prezzi né storico)
-    match /catalogoOrdini/{fornitore} { allow read: if resp() || tit(); allow write: if tit(); }
+    match /catalogoOrdini/{fornitore} { allow read: if merce(); allow write: if tit(); }
 
     // ordini ai fornitori: i responsabili li creano e vedono SOLO quelli aperti (da ricevere) per spuntare la merce; lo storico solo i titolari
     match /ordiniFornitori/{id} {
-      allow read: if tit() || (resp() && resource.data.stato in ['bozza', 'inviato']);
-      allow create: if tit() || (resp() && request.resource.data.creatoDa == chi() && request.resource.data.stato == 'bozza');
-      allow update: if tit() || (resp() && resource.data.stato in ['bozza', 'inviato']
+      allow read: if tit() || (merce() && resource.data.stato in ['bozza', 'inviato']);
+      allow create: if tit() || (merce() && request.resource.data.creatoDa == chi() && request.resource.data.stato == 'bozza');
+      allow update: if tit() || (merce() && resource.data.stato in ['bozza', 'inviato']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['righe', 'stato', 'spunte', 'note', 'agg', 'ricevutoDa']));
       allow delete: if tit();
     }
     // bolle: i responsabili le caricano e basta; non vedono nessuna bolla (neanche le proprie), le vedono solo i titolari
     match /bolle/{id} {
       allow read: if tit();
-      allow create: if tit() || (resp() && request.resource.data.caricataDa == chi());
+      allow create: if tit() || (puo('arr', haRuolo('responsabile')) && request.resource.data.caricataDa == chi());
       allow update, delete: if tit();
     }
 
     // menù, ricette, food cost
-    match /prodotti/{id} { allow read: if true; allow write: if tit(); }   // il menù lo legge anche l'app clienti
-    match /ricette/{id} { allow read, write: if tit(); }
-    match /foodCost/{id} { allow read: if tit(); }
+    match /prodotti/{id} { allow read: if true; allow write: if puo('prod', false); }   // il menù lo legge anche l'app clienti
+    match /ricette/{id} { allow read, write: if puo('prod', false); }
+    match /foodCost/{id} { allow read: if puo('prod', false); }
 
     // magazzino
     match /giacenze/{id} { allow read, write: if tit(); }
@@ -209,8 +224,8 @@ service cloud.firestore {
     match /clienti/{id} { allow read, write: if tit(); }
 
     // report settimanali: li scrive lo script, li vedono i titolari
-    match /report/{id} { allow read: if tit(); }
+    match /report/{id} { allow read: if tit() || (id == 'cassa' && puo('cassa', false)); }
     // cassa: i contanti contati da Andrea e Meris, giorno per giorno (id = aaaa-mm-gg)
-    match /cassa/{d} { allow read, write: if tit(); }
+    match /cassa/{d} { allow read, write: if puo('cassa', false); }
   }
 }
