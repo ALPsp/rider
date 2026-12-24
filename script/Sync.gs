@@ -856,6 +856,8 @@ function db27Commit_(docs) {
   }
   return ok;
 }
+/** Come il fornitore chiama in bolla i nostri articoli, quando il Foglio non ha "ARTICOLO NEL LISTINO". */
+const HUB_NOMI_BOLLA = { 'PATATINE PIZZA': 'JULIENNE CRISPY' };
 /** Ogni 15 minuti (dentro hubOrario): porta nell'hub prodotti e scorte del Foglio DEFINITIVO 2027 (nome, formato, scorta minima, scorta weekend). Tocca SOLO catalogoOrdini. */
 function hubScorte_() {
   const ss = SpreadsheetApp.openById(DB27_FOGLIO), docs = [], pr = PropertiesService.getScriptProperties();
@@ -864,7 +866,7 @@ function hubScorte_() {
     const f = DB27_FORNITORI[tab], sh = ss.getSheetByName(tab); if (!sh) return;
     const righe = sh.getDataRange().getValues().slice(1).filter(function (x) { return String(x[0] || '').trim(); }).map(function (x) {
       const nome = String(x[0]).trim();
-      return { id: db27Slug_(nome + '-' + f[0]), nome: nome, formato: String(x[1] || ''), contenuto: String(x[4] || ''), scorta: n(x[2]), scortaWe: n(x[3]) };
+      return { id: db27Slug_(nome + '-' + f[0]), nome: nome, formato: String(x[1] || ''), contenuto: String(x[4] || ''), scorta: n(x[2]), scortaWe: n(x[3]), cod: String(x[6] || '').trim(), nf: String(x[7] || HUB_NOMI_BOLLA[nome] || '').trim() };
     });
     if (righe.length) docs.push(['catalogoOrdini/' + f[0], { fornitore: f[1], righe: righe }]);
   });

@@ -162,13 +162,34 @@
       });
     },
 
+    /** Riga di bolla → nostro articolo: prima il codice del fornitore (se è di un solo articolo), poi quello che propone la lettura. */
+    abbinaBolla(x, l) {
+      const norm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), c = norm(x.cod), p = c ? l.filter(r => norm(r.cod) === c) : [];
+      if (p.length === 1) return { r: p[0], sic: true };
+      const r = x.i === '' || x.i == null ? null : l[Number(x.i)] || null;
+      return { r, sic: !!r && x.sicuro !== false };
+    },
+    /** Quantità della bolla nel nostro formato. Calcolo fisso, niente stime: se il cambio non è scritto da nessuna parte ritorna null. circa = ricavata dal peso. */
+    quantoNostro(q, um, desc, r) {
+      if (q == null) return { n: null };
+      const u = String(um || '').toUpperCase().trim(), f = String(r.formato || 'PZ').toUpperCase(), d = String(desc || '').toUpperCase(), c = String(r.contenuto || '').toLowerCase().replace(',', '.');
+      const U = /^KG|^CHIL/.test(u) ? 'KG' : /^(CT|C|CRT|CS|CART.*|COLL.*)\.?$/.test(u) ? 'CARTONE' : /^(NR?|PZ|PEZZ.*)\.?$/.test(u) ? 'PZ' : u, t = n => ({ n: Math.round(n * 100) / 100 });
+      if (U === f || (U === 'KG' && f === 'BUSTA' && /^1 kg/.test(c))) return t(q);
+      const xct = (d.match(/(\d+)\s*PZ\s*X\s*CT/) || [])[1], pz = Number(xct || (c.match(/^(\d+)\s*pz/) || [])[1] || 0), peso = c.match(/^(\d+)\s*pz\s*x\s*([\d.]+)\s*(kg|g)\b/);
+      if (f === 'CARTONE' && U === 'PZ' && pz) return t(q / pz);
+      if (f === 'CARTONE' && U === 'KG' && peso) return t(q / (peso[1] * peso[2] / (peso[3] === 'g' ? 1000 : 1)));
+      if (f === 'PZ' && U === 'CARTONE' && xct) return t(q * pz);
+      const gr = (d.match(/^HAMBURGER.*GR\.?\s*(\d+)/) || [])[1];
+      if (f === 'PZ' && U === 'KG' && gr) return { n: Math.round(q * 1000 / gr), circa: true };
+      return { n: null };
+    },
     /** Lettura veloce della foto con Gemini (Google). tipo: 'ordine' (comanda + scontrino) o 'km' (cruscotto). */
     async leggiFoto(dataUrl, tipo, chiave, modello, elenco) {
       if (!chiave) throw new Error('Lettura foto non attiva');
       const prompt = tipo === 'bolla'
-        ? 'Foto di una BOLLA di consegna (DDT) di un fornitore alla pizzeria Amo la Pizza. Leggi TUTTE le righe di merce, nell\'ordine in cui sono scritte. Questi sono i nostri articoli, con un numero davanti e il nostro formato tra parentesi quadre: ' +
-          (elenco || []).map((x, i) => i + ') ' + x).join('; ') + '. Rispondi solo JSON: {"righe":[{"desc":"descrizione come in bolla, senza codici","q":quantità scritta in bolla o null,"um":"unità scritta in bolla (KG, CT, PZ...)","i":numero del nostro articolo che corrisponde o null,"nostro":la stessa quantità convertita nel nostro formato o null,"sicuro":true o false}]}. ' +
-          'Regole: scrivi solo quello che è in bolla, non inventare quantità. Se l\'unità è diversa dal nostro formato e il cambio non è scritto (es. kg invece di pezzi) metti nostro null. Abbinamento dubbio = sicuro false; nessun nostro articolo corrispondente = i null. I nomi del fornitore possono essere abbreviati o con la marca. Ignora prezzi, trasporto, cauzioni e note.'
+        ? 'Foto di una BOLLA di consegna (DDT) di un fornitore alla pizzeria Amo la Pizza. Leggi TUTTE le righe di merce, nell\'ordine in cui sono scritte. Questi sono i nostri articoli, con un numero davanti: ' +
+          (elenco || []).map((x, i) => i + ') ' + x).join('; ') + '. Rispondi solo JSON: {"righe":[{"cod":"codice articolo scritto in bolla o vuoto","desc":"descrizione come in bolla, senza codice","q":quantità scritta in bolla o null,"um":"unità scritta in bolla (KG, CT, NR, PEZZI...)","i":numero del nostro articolo che corrisponde o null,"sicuro":true o false}]}. ' +
+          'Regole: copia le quantità esattamente come sono scritte in bolla, senza convertirle e senza inventarle. Abbinamento dubbio = sicuro false; nessun nostro articolo corrispondente = i null. I nomi del fornitore possono essere abbreviati o con la marca. Ignora prezzi, trasporto, cauzioni e note.'
         : tipo === 'merce'
         ? 'Foto di merce appena consegnata da un fornitore a una pizzeria (scatoloni, sacchi, confezioni, vaschette). Questo è l\'elenco di quello che era stato ordinato, con un numero davanti: ' +
           (elenco || []).map((x, i) => i + ') ' + x).join('; ') + '. Per ogni articolo dell\'elenco che vedi nella foto indica quante confezioni conti. Rispondi solo JSON: {"trovati":[{"i":numero dell\'elenco,"q":confezioni contate}],"altri":["prodotti visibili che non sono nell\'elenco"]}. Se non sei sicuro di un articolo non metterlo.'

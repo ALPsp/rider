@@ -681,11 +681,11 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     $('#mzBollaTxt').textContent = '⏳ Leggo la bolla…';
     try {
       if (!SEG) { const d = await F.fs.getDoc(F.fs.doc(F.db, 'segreti', 'app')); SEG = d.exists() ? d.data() : {}; }
-      const o = await ALP.leggiFoto(dataUrl, 'bolla', SEG.gemini, SEG.modello, l.map(r => r.nome + ' [' + (r.formato || 'PZ') + (r.contenuto ? ', ' + r.contenuto : '') + ']'));
+      const o = await ALP.leggiFoto(dataUrl, 'bolla', SEG.gemini, SEG.modello, l.map(r => r.nome + (r.nf ? ' (in bolla: ' + r.nf + ')' : '')));
       if (mia !== letN || ord !== mz.ord) return;                   // nel frattempo ha cambiato fornitore o rifatto la foto
       const num = x => x === '' || x == null || !isFinite(Number(x)) ? null : Math.round(Number(x) * 100) / 100;
-      const bl = (o.righe || []).filter(x => x && x.desc).slice(0, 80).map(x => { const art = x.i === '' || x.i == null ? null : l[Number(x.i)], q = num(x.q);
-        return { d: String(x.desc).slice(0, 70), um: String(x.um || '').slice(0, 12), q, c: q || 0, ok: false, id: art ? art.id : null, n: art ? num(x.nostro) : null, sic: x.sicuro !== false }; });
+      const bl = (o.righe || []).filter(x => x && x.desc).slice(0, 80).map(x => { const ab = ALP.abbinaBolla(x, l), art = ab.r, q = num(x.q), qn = art ? ALP.quantoNostro(q, x.um, x.desc, art) : { n: null };
+        return { d: String(x.desc).slice(0, 70), um: String(x.um || '').slice(0, 12), q, c: q || 0, ok: false, id: art ? art.id : null, n: qn.n, circa: !!qn.circa, sic: ab.sic }; });
       if (!bl.length) throw new Error('vuota');
       mz.bl = bl; disegnaRighe(); tic(true); toast('Bolla letta: ora spunta la merce');
     } catch (e) { if (mia === letN) { mz.mano = true; mz.bl = null; disegnaRighe(); toast('Bolla salvata, ma non riesco a leggerla: spunta a mano', 1); } }
@@ -769,16 +769,17 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   });
   /* controllo: contato contro bolla, poi contro l'ordine. arr = quantità arrivate nel nostro formato (senza le righe non confrontabili) */
   function controlloBolla() {
-    const out = [], arr = {}, dub = {}, extra = [];
+    const out = [], arr = {}, dub = {}, circa = {}, extra = [];
     mz.bl.forEach(x => {
       if (x.q != null && x.c !== x.q) out.push(x.d + ': in bolla ' + virg(x.q) + ', contati ' + virg(x.c));
       if (!x.id) { extra.push(x); return; }
-      if (x.n == null || !x.sic || !x.q) dub[x.id] = x; else arr[x.id] = Math.round(((arr[x.id] || 0) + x.n * x.c / x.q) * 100) / 100;
+      if (x.n == null || !x.sic || !x.q) dub[x.id] = x; else { if (x.circa) circa[x.id] = 1; arr[x.id] = Math.round(((arr[x.id] || 0) + x.n * x.c / x.q) * 100) / 100; }
     });
     if (!mz.ord) return { out: ['Arrivo senza ordine'].concat(out), arr };
     const ord = {}; (mz.ord.righe || []).forEach(r => { ord[r.id] = r;
       if (dub[r.id]) out.push(r.nome + ': ordinati ' + virg(r.q) + ' ' + String(r.formato || '').toLowerCase() + ', in bolla ' + dub[r.id].d + ' ' + virg(dub[r.id].c) + ' ' + dub[r.id].um + ' (da controllare)');
       else if (!arr[r.id]) out.push('MANCA ' + r.nome + ' (ordinati ' + virg(r.q) + ')');
+      else if (circa[r.id] && Math.abs(arr[r.id] - r.q) <= r.q * 0.06) arr[r.id] = r.q;                       // merce a peso: entro il 6% va bene
       else if (arr[r.id] < r.q) out.push('MANCA ' + r.nome + ': arrivati ' + virg(arr[r.id]) + ' di ' + virg(r.q));
       else if (arr[r.id] > r.q) out.push('IN PIÙ ' + r.nome + ': arrivati ' + virg(arr[r.id]) + ', ordinati ' + virg(r.q)); });
     mz.bl.forEach(x => { if (x.id && !ord[x.id] && x.c > 0) out.push('NON ORDINATO ' + x.d + ' (' + virg(x.c) + ' ' + x.um + ')'); });
