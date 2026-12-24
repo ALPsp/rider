@@ -3,7 +3,7 @@
 /* ---------- PERMESSI APP (solo Andrea): si salvano subito in permessi/<nome>; chi ha l'app aperta li vede cambiare in diretta ---------- */
 const PSEZ = [['Per tutti', [['timbra', 'Timbratura', 'entrata e uscita'], ['sett', 'La tua settimana', 'i suoi turni e le richieste'], ['mans', 'Mansionario', 'solo le sue mansioni'], ['form', 'Formazione', 'manuale e quiz'], ['bach', 'Bacheca', 'i messaggi dei suoi gruppi']]],
   ['Lavoro', [['cons', 'Consegne', 'app rider'], ['arr', 'Arrivo merce', 'foto della bolla e spunte'], ['ord', 'Nuovo ordine', 'ordini ai fornitori'], ['squa', 'Squadra', 'presenze, richieste, mansioni non fatte']]],
-  ['Soldi e prezzi', [['cassaS', 'Cassa per cassiere', 'in arrivo'], ['cassa', 'Cassa completa', 'incassi, contanti, chiusure', 1], ['prod', 'Prodotti', 'prezzi, ricette, food cost', 1]]]];
+  ['Soldi e prezzi', [['cassaS', 'Cassa per cassiere', 'in arrivo'], ['cassa', 'Chiusure', 'incassi, contanti, non riscossi, fatture', 1], ['prod', 'Prodotti', 'prezzi, ricette, food cost', 1]]]];
 let permD = {}, permS = [], permN = '';
 const permSu = (p, id) => { const v = (permD[p.n] || {})[id]; return (p.r[0] !== 'titolare' || id === 'guarda') && typeof v === 'boolean' ? v : daRuolo(p.r, id); };
 const permFermo = (p, id) => id === 'guarda' ? p.n === ANDREA : p.r[0] === 'titolare' || id === 'cassaS' || (id === 'cons' && !p.r.includes('rider'));

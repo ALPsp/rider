@@ -77,7 +77,7 @@ function vai(v) {
   if (VISTE[v] && !VISTE[v]()) v = 'oggi';
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
-  $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Cassa', permessi: 'Permessi app' }[v] || '';
+  $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Chiusure', permessi: 'Permessi app' }[v] || '';
   if (v === 'permessi') renderPermessi();
   if (v === 'cassa') renderCassa();
   if (v === 'profilo') profilo();

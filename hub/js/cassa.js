@@ -25,8 +25,9 @@ function nrGiorno(g) {
 }
 const nrResto = g => c2((g.nonRiscossi || 0) - nrGiorno(g).reduce((a, x) => a + x.e, 0));
 function htmlNr(g) {
-  const l = nrGiorno(g), resto = nrResto(g); if (!g.nonRiscossi && !l.length) return '';
+  const l = nrGiorno(g), resto = nrResto(g), zn = g.z && typeof g.z.nonRiscosso === 'number' ? g.z.nonRiscosso : null;
   return `<div class="li" style="border:0"><span>Non riscossi (fattura a fine mese)</span><b>${eur(g.nonRiscossi || 0)}</b></div>
+    ${zn != null && Math.abs(zn - (g.nonRiscossi || 0)) > 0.004 ? `<div class="s13 b8" style="color:var(--rosso)">Nel report Z-Menù sono ${eur(zn)}: controlla</div>` : ''}
     ${l.map((x, i) => `<div class="li" style="padding-left:12px"><span class="s13 b8">${esc(x.c)}</span><span class="row" style="gap:4px"><span class="s13">${eur(x.e)}</span><button data-nrx="${i}" aria-label="Togli" style="border:none;background:none;width:40px;height:40px;color:var(--muted)">✕</button></span></div>`).join('')}
     ${resto > 0.004 ? `<div class="row" style="gap:8px;align-items:flex-end;padding:0 0 8px 12px"><label style="flex:0 0 96px">Da assegnare<input id="nrE" inputmode="decimal" value="${String(resto.toFixed(2)).replace('.', ',')}"></label><label style="flex:1;min-width:0">Cliente<select id="nrC"><option value="">Scegli…</option>${nrClienti().map(n => `<option>${esc(n)}</option>`).join('')}<option value="+">+ Nuovo cliente</option></select></label></div>`
       : resto < -0.004 ? `<div class="s13 b8" style="color:var(--rosso)">I clienti superano il totale Z-Menù di ${eur(-resto)}</div>` : ''}`;
@@ -43,7 +44,7 @@ function renderNrMese(gg) {
   Object.keys(doc.fatture || {}).forEach(n => { if (!per[n] && doc.fatture[n]) per[n] = []; });
   const nomi = Object.keys(per).sort(), tot = n => per[n].length ? c2(per[n].reduce((a, x) => a + x.e, 0)) : ((doc.fatture || {})[n] || {}).tot || 0;
   const MM = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-  $('#cxClienti').innerHTML = `<span class="lab">CLIENTI A FATTURA · NON RISCOSSI</span>
+  $('#cxClienti').innerHTML = `<span class="lab">FATTURE DI FINE MESE · NON RISCOSSI PER CLIENTE</span>
     <div class="chips">${mesi.slice(0, 4).map(m => `<label data-nrm="${m}" style="cursor:pointer;${m === nrMese ? 'background:var(--ink);color:#fff' : ''}">${MM[Number(m.slice(5)) - 1]}</label>`).join('')}</div>
     ${nomi.map(n => { const f = ((doc.fatture || {})[n] || {}).e, t = tot(n), df = f == null ? null : c2(f - t);
       return `<div style="border-bottom:1px solid #f0ebe3;padding:6px 0"><details><summary style="display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px;cursor:pointer"><span><b>${esc(n)}</b><br><span class="s12 mut">${per[n].length ? per[n].length + (per[n].length === 1 ? ' scontrino' : ' scontrini') + ' · vedi storico' : 'solo totale salvato'}</span></span><b>${eur(t)}</b></summary>${per[n].sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div data-cx="${x.d}" class="s13" style="display:flex;justify-content:space-between;padding:8px 0 8px 12px;cursor:pointer"><span class="mut">${esc(dataIt(x.d))}</span><span>${eur(x.e)}</span></div>`).join('')}</details>
@@ -87,7 +88,7 @@ function renderCassa() {
   const m = (l, v) => `<div style="background:var(--bg);border-radius:14px;padding:8px 10px"><span class="s12 mut" style="display:block">${l}</span><b style="font-size:17px">${eur(v)}</b></div>`;
   $('#cxGiorno').innerHTML = `<span class="lab">${esc(dataIt(g.data).toUpperCase())}${g.op ? ' · ' + esc(g.op) : ''}</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${m('Incasso', g.incasso)}${m('Bancomat', g.bancomat)}${m('SumUp', g.sumup)}${m('Deliveroo / bonifico', g.deliveroo)}</div>
-    ${htmlNr(g)}${g.uscite ? `<div class="li"><span>Uscite${g.note ? ' · ' + esc(g.note) : ''}</span><span>${eur(g.uscite)}</span></div>` : ''}
+    ${htmlNr(g)}<div class="li"><span>Fatture del giorno${g.z && g.z.fattureN ? `<br><span class="s12 mut">${g.z.fattureN === 1 ? '1 fattura, n. ' : g.z.fattureN + ' fatture, n. '}${esc(g.z.fattureNum)}</span>` : ''}</span><b>${eur(g.fatture != null ? g.fatture : g.z && g.z.fatture || 0)}</b></div>${g.uscite ? `<div class="li"><span>Uscite${g.note ? ' · ' + esc(g.note) : ''}</span><span>${eur(g.uscite)}</span></div>` : ''}
     <div class="li"><span class="b8">Contanti che dovresti avere</span><b>${eur(g.contantiAttesi)}</b></div>
     <div class="row" style="gap:8px"><label style="flex:1">Contanti che ho<input id="cxIn" inputmode="decimal" placeholder="0,00" value="${g.contati != null ? String(g.contati).replace('.', ',') : ''}"></label><button class="btn" style="align-self:flex-end;height:46px" id="cxSalva">Salva</button></div>
     <div class="li"><span>Differenza contanti</span>${tagDiff(dc)}</div>

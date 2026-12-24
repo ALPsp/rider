@@ -1003,6 +1003,7 @@ function hubCassa_() {
     const vuota = function (col) { return v[i][col] === '' && !fx[i][col]; };
     const metti = function (col, x) { if (x != null && vuota(col)) { sh.getRange(i + 1, col + 1).setValue(x); v[i][col] = x; } };
     if (z && z.incasso != null && vuota(4)) { metti(4, z.incasso); metti(5, z.bancomat); metti(6, su[k] != null ? su[k] : z.ponyPos); metti(7, z.deliveroo); metti(21, z.ponyPos); }
+    if (z && z.incasso != null && z.fatture) metti(9, z.fatture);     // fatture emesse nel giorno
     if (z && z.nonRiscosso != null) metti(8, z.nonRiscosso);          // non riscossi: tolti dai contanti attesi
     if (c && typeof c.contati === 'number' && Math.abs(Number(v[i][13] || 0) - c.contati) > 0.004 && !fx[i][13]) { sh.getRange(i + 1, 14).setValue(c.contati); v[i][13] = c.contati; }
   }
@@ -1037,7 +1038,7 @@ function hubCassa_() {
 /** Legge i PDF "REPORT DEL GIORNO gg-mm-aaaa" di Z-Menù (cartella su Drive) degli ultimi 10 giorni. Ogni PDF si legge una volta sola. */
 const CASSA_ZMENU_CARTELLA = '1WT6ptLdGa7rZF11zBJNf6HI6Gwpe1tIn';
 function cassaZmenu_() {
-  const pr = PropertiesService.getScriptProperties(), mem = JSON.parse(pr.getProperty('cassa_z') || '{}'), out = {};
+  const pr = PropertiesService.getScriptProperties(), mem = JSON.parse(pr.getProperty('cassa_z2') || '{}'), out = {};
   const cart = DriveApp.getFolderById(CASSA_ZMENU_CARTELLA);
   for (let g = 1; g <= 10; g++) {
     const d = new Date(Date.now() - g * 864e5), k = Utilities.formatDate(d, 'Europe/Rome', 'yyyy-MM-dd');
@@ -1052,16 +1053,18 @@ function cassaZmenu_() {
     out[k] = mem[k] = cassaLeggiZ_(t);
   }
   Object.keys(mem).forEach(function (k) { if (!out[k]) delete mem[k]; });
-  pr.setProperty('cassa_z', JSON.stringify(mem));
+  pr.setProperty('cassa_z2', JSON.stringify(mem));
   return out;
 }
 function cassaLeggiZ_(t) {
   t = String(t).replace(/\r/g, '');
   const num = function (re, testo) { const m = (testo || t).match(re); return m ? Math.round(Number(m[m.length - 1].replace(',', '.')) * 100) / 100 : null; };
   const pag = (t.split(/\nPagamenti\s*\n/)[1] || '').split(/Carte di credito/)[0];
+  const fat = t.match(/\nFatture\s+Tot\. Importo[^\d-]*(-?\d+[.,]\d{2})\s+(\d+)\s+(\d+)\s+(\d+)/);      // fatture emesse nel giorno: importo, quante, dal numero, al numero
   const voce = function (n) { return num(new RegExp(n + '\\s+\\d+\\s+(-?\\d+[.,]\\d{2})'), pag) || 0; };
   return { incasso: num(/Totale Giornaliero\s+(-?\d+[.,]\d{2})/), bancomat: voce('CC BANCOMAT'), ponyPos: voce('PONY POS'), deliveroo: voce('DELIVEROO BONIFICO'),
-    contanti: voce('CONTANTI'), ponyContante: voce('PONY CONTANTE'), nonRiscosso: num(/Importo non riscosso\s+(-?\d+[.,]\d{2})/) };
+    contanti: voce('CONTANTI'), ponyContante: voce('PONY CONTANTE'), nonRiscosso: num(/Importo non riscosso\s+(-?\d+[.,]\d{2})/),
+    fatture: fat ? Math.round(Number(fat[1].replace(',', '.')) * 100) / 100 : 0, fattureN: fat ? Number(fat[2]) : 0, fattureNum: fat ? (fat[3] === fat[4] ? fat[3] : fat[3] + '–' + fat[4]) : '' };
 }
 /** SumUp: totale incassato con carte per giorno (Foglio "SUMUP AMO LA PIZZA", scheda Riepilogo giorni). */
 function cassaSumup_() {
