@@ -684,7 +684,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       const o = await ALP.leggiFoto(dataUrl, 'bolla', SEG.gemini, SEG.modello, l.map(r => r.nome + (r.nf ? ' (in bolla: ' + r.nf + ')' : '')));
       if (mia !== letN || ord !== mz.ord) return;                   // nel frattempo ha cambiato fornitore o rifatto la foto
       const num = x => x === '' || x == null || !isFinite(Number(x)) ? null : Math.round(Number(x) * 100) / 100;
-      const bl = (o.righe || []).filter(x => x && x.desc).slice(0, 80).map(x => { const ab = ALP.abbinaBolla(x, l), art = ab.r, q = num(x.q), qn = art ? ALP.quantoNostro(q, x.um, x.desc, art) : { n: null };
+      const bl = (o.righe || []).filter(x => x && x.desc && !/\bCONAI\b/i.test(x.desc)).slice(0, 80).map(x => { const ab = ALP.abbinaBolla(x, l), art = ab.r, q = num(x.q), qn = art ? ALP.quantoNostro(q, x.um, x.desc, art) : { n: null };
         return { d: String(x.desc).slice(0, 70), um: String(x.um || '').slice(0, 12), q, c: q || 0, ok: false, id: art ? art.id : null, n: qn.n, circa: !!qn.circa, sic: ab.sic }; });
       if (!bl.length) throw new Error('vuota');
       mz.bl = bl; disegnaRighe(); tic(true); toast('Bolla letta: ora spunta la merce');
