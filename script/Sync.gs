@@ -857,7 +857,7 @@ function db27Commit_(docs) {
   return ok;
 }
 /** Come il fornitore chiama in bolla i nostri articoli, quando il Foglio non ha "ARTICOLO NEL LISTINO". */
-const HUB_NOMI_BOLLA = { 'PATATINE PIZZA': 'JULIENNE CRISPY' };
+const HUB_NOMI_BOLLA = { 'PATATINE PIZZA': 'JULIENNE CRISPY', 'ALETTE DI POLLO': 'MEXICAN WINGS', 'POLLO POKE': 'STRIPS POLLO STRISCE ARR', 'BORSE BIO PER LATTINE': 'SHOP. BIOCOMP. 27X50' };
 /** Ogni 15 minuti (dentro hubOrario): porta nell'hub prodotti e scorte del Foglio DEFINITIVO 2027 (nome, formato, scorta minima, scorta weekend). Tocca SOLO catalogoOrdini. */
 function hubScorte_() {
   const ss = SpreadsheetApp.openById(DB27_FOGLIO), docs = [], pr = PropertiesService.getScriptProperties();
