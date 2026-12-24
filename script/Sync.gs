@@ -576,6 +576,7 @@ function hubOrario() {
     pr.setProperty('hub_t', String(ora));
     try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
     try { reportLunedi_(); } catch (e) { console.log('Report lunedì: ' + (e && e.stack || e)); }
+    try { hubScorte_(); } catch (e) { console.log('Scorte ordini: ' + e); }
     try { prezziFatture_(); } catch (e) { console.log('Prezzi fatture: ' + (e && e.stack || e)); }
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
@@ -855,6 +856,22 @@ function db27Commit_(docs) {
   }
   return ok;
 }
+/** Ogni 15 minuti (dentro hubOrario): porta nell'hub prodotti e scorte del Foglio DEFINITIVO 2027 (nome, formato, scorta minima, scorta weekend). Tocca SOLO catalogoOrdini. */
+function hubScorte_() {
+  const ss = SpreadsheetApp.openById(DB27_FOGLIO), docs = [], pr = PropertiesService.getScriptProperties();
+  const n = function (v) { return db27Num_(typeof v === 'string' ? v.trim().replace(',', '.') : v); };
+  Object.keys(DB27_FORNITORI).forEach(function (tab) {
+    const f = DB27_FORNITORI[tab], sh = ss.getSheetByName(tab); if (!sh) return;
+    const righe = sh.getDataRange().getValues().slice(1).filter(function (x) { return String(x[0] || '').trim(); }).map(function (x) {
+      const nome = String(x[0]).trim();
+      return { id: db27Slug_(nome + '-' + f[0]), nome: nome, formato: String(x[1] || ''), contenuto: String(x[4] || ''), scorta: n(x[2]), scortaWe: n(x[3]) };
+    });
+    if (righe.length) docs.push(['catalogoOrdini/' + f[0], { fornitore: f[1], righe: righe }]);
+  });
+  const firma = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(docs), Utilities.Charset.UTF_8));
+  if (!docs.length || pr.getProperty('scorte_firma') === firma) return;
+  if (db27Commit_(docs) === docs.length) pr.setProperty('scorte_firma', firma);
+}
 function carica2027() {
   const ss = SpreadsheetApp.openById(DB27_FOGLIO), docs = [], conta = { fornitori: 0, articoli: 0, prezzi: 0, prodotti: 0 };
   Object.keys(DB27_FORNITORI).forEach(function (tab) {
@@ -902,6 +919,12 @@ function carica2027() {
 
 
 /* ---------- ARRIVO MERCE: avviso ad Andrea e Meris se qualcosa è diverso dall'ordinato (ogni minuto, da hubPromemoria) ---------- */
+/** Differenze già calcolate dall'hub quando l'arrivo è chiuso con la foto della bolla; null negli altri casi. */
+function daBolla_(o) {
+  const l = String(o.note || '').split('\n');
+  return l.indexOf('Controllo da bolla') < 0 ? null : l.filter(function (x) { return x.indexOf('• ') === 0; }).map(function (x) { return x.slice(2); });
+}
+function segnalazione_(o) { return String(o.note || '').split('\n').filter(function (x) { return x.indexOf('SEGNALAZIONE: ') === 0; }).map(function (x) { return x.slice(14); }).join(' · '); }
 function hubAvvisiMerce_() {
   const pr = PropertiesService.getScriptProperties(), dal = Number(pr.getProperty('hub_o_t') || Date.now()) - 90000, ora = Date.now();
   const cambiati = fbCambiati_('ordiniFornitori', dal);
@@ -910,12 +933,14 @@ function hubAvvisiMerce_() {
   cambiati.forEach(function (o) {
     if (o.stato !== 'ricevuto') return;
     const k = 'hm_' + o.id; if (c.get(k)) return; c.put(k, '1', 21600);
-    const sp = o.spunte || {}, d = [];
-    (o.righe || []).forEach(function (r) {
+    const sp = o.spunte || {}, bl = daBolla_(o), d = bl || [];
+    if (!bl) (o.righe || []).forEach(function (r) {
       const v = Number(sp[r.id] || 0), q = Number(r.q || 0);
       if (v !== q) d.push(q ? (v ? r.nome + ' ' + v + ' di ' + q : r.nome + ' non arrivato') : r.nome + ' non ordinato');
     });
-    String(o.note || '').split('\n').forEach(function (x) { if (/^Non ordinato/.test(x)) d.push(x.replace(/^Non ordinato: /, '') + ' non ordinato'); });
+    if (!bl) String(o.note || '').split('\n').forEach(function (x) { if (/^Non ordinato/.test(x)) d.push(x.replace(/^Non ordinato: /, '') + ' non ordinato'); });
+    const seg = segnalazione_(o), forn = o.nomeFornitore || o.fornitore, da = o.ricevutoDa ? String(o.ricevutoDa).split(' ')[0] + ': ' : '';
+    if (seg) ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (n) { hubPush_(n, '💬 Segnalazione · ' + forn, da + seg.slice(0, 200)); });
     if (!d.length) return;
     const testo = (o.ricevutoDa ? String(o.ricevutoDa).split(' ')[0] + ': ' : '') + d.slice(0, 4).join(' · ') + (d.length > 4 ? ' e altre ' + (d.length - 4) : '');
     ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (n) { hubPush_(n, '📦 ' + (o.nomeFornitore || o.fornitore) + ': ' + d.length + ' differenze', testo); });
@@ -1081,7 +1106,8 @@ function reportLunedi_(forza) {
   const merce = [];
   fbCambiati_('ordiniFornitori', dalMs).forEach(function (o) {
     if (o.stato !== 'ricevuto' || o.data < da || o.data > a) return;
-    const d = []; (o.righe || []).forEach(function (r) { const v = Number((o.spunte || {})[r.id] || 0); if (v !== Number(r.q || 0)) d.push(r.nome + (r.q ? ' ' + v + ' di ' + r.q : ' non ordinato')); });
+    const bl = daBolla_(o), d = bl || []; if (!bl) (o.righe || []).forEach(function (r) { const v = Number((o.spunte || {})[r.id] || 0); if (v !== Number(r.q || 0)) d.push(r.nome + (r.q ? ' ' + v + ' di ' + r.q : ' non ordinato')); });
+    const seg = segnalazione_(o); if (seg) d.push('💬 ' + (o.ricevutoDa || '') + ': ' + seg);
     if (d.length) merce.push((o.nomeFornitore || o.fornitore) + ' (' + o.data + '): ' + d.join(', '));
   });
   // HTML
@@ -1097,7 +1123,7 @@ function reportLunedi_(forza) {
     + sez('⏱️ Ore, ritardi, straordinari, mansioni', nomi.length ? tab('<th>Persona</th><th style="text-align:right">Previste</th><th style="text-align:right">Timbrate</th><th style="text-align:right">Ritardi &gt;4\'</th><th style="text-align:right">Oltre fine turno</th><th style="text-align:right">Mansioni</th>', righeOre) : '<p style="color:#888">Nessun turno nella settimana.</p>')
     + (anom.length ? '<p style="font-size:13px;color:#c42a23">' + anom.map(e).join('<br>') + '</p>' : '')
     + sez('🛵 Km rider', Object.keys(km).length ? tab('<th>Rider</th><th style="text-align:right">Km</th>', Object.keys(km).sort(function (x, y) { return km[y] - km[x]; }).map(function (n) { return '<tr><td>' + e(n) + '</td><td style="text-align:right">' + Math.round(km[n]) + '</td></tr>'; }).join('')) : '<p style="color:#888">Nessun km registrato.</p>')
-    + sez('📦 Arrivi merce con differenze', merce.length ? '<p style="font-size:14px">' + merce.map(e).join('<br>') + '</p>' : '<p style="color:#888">Nessuna differenza.</p>')
+    + sez('📦 Arrivi merce: differenze e segnalazioni', merce.length ? '<p style="font-size:14px">' + merce.map(e).join('<br>') + '</p>' : '<p style="color:#888">Nessuna differenza.</p>')
     + '<p style="font-size:12px;color:#888;margin-top:24px">Straordinari: conta solo l\'uscita oltre 30 min dalla fine del turno, da approvare. Titolari e utenti di prova esclusi. Report automatico ALP HUB.</p></div>';
   db27Commit_([['report/settimana-' + da, { html: html, da: da, a: a, creato: Date.now() }], ['report/ultimo', { html: html, da: da, a: a, creato: Date.now() }]]);
   MailApp.sendEmail({ to: REPORT_EMAIL, subject: '📊 Settimana ' + da.slice(8) + '/' + da.slice(5, 7) + ' – ' + a.slice(8) + '/' + a.slice(5, 7) + ' · incasso ' + eur(totInc), htmlBody: html });

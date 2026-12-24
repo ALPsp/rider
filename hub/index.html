@@ -235,22 +235,24 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   <!-- MERCE: arrivo fornitori e ordini (responsabili e titolari) -->
   <section class="view" id="v-merce">
     <div class="card" id="mzForn"><h2 id="mzFornT">Chi è arrivato?</h2>
-      <label class="btn g hide" id="mzFotoMerceL" style="display:flex;align-items:center;justify-content:center;height:44px;font-size:14px;color:var(--ink)">📷 Foto della merce (facoltativa)<input type="file" id="mzFotoMerce" accept="image/*" capture="environment" class="hide"></label>
       <div id="mzFornL" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
     </div>
     <div class="card hide" id="mzLista">
       <div class="row sp"><h2 id="mzListaT"></h2><button class="s13 b8" style="border:none;background:none;color:var(--rosso)" id="mzIndietro">‹ Fornitori</button></div>
       <span class="s12 mut" id="mzListaS"></span>
-      <label class="btn k hide" id="mzRicL" style="display:flex;align-items:center;justify-content:center;height:44px;font-size:14px">🤖 Spunta dalla foto della merce<input type="file" id="mzRic" accept="image/*" capture="environment" class="hide"></label>
+      <b class="s13 hide" id="mzRiepO"></b>
+      <label class="btn k hide" id="mzBollaB" style="align-items:center;justify-content:center;height:64px;font-size:16px;color:#fff"><span id="mzBollaTxt">📷 Fotografa la bolla</span><input type="file" id="mzBolla" accept="image/*" capture="environment" class="hide"></label>
+      <b class="s13 hide" id="mzRiep"></b>
       <div id="mzRighe"></div>
       <button class="s13 b8 hide" style="border:none;background:none;color:var(--muted);text-align:left;padding:8px 0" id="mzExtra">+ Arrivato qualcosa non ordinato</button>
       <label class="hide" id="mzNotaL">Nota per il fornitore<input id="mzNota" maxlength="200" placeholder="facoltativa"></label>
-      <div class="hide" id="mzBollaB" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px">
-        <b>Foto della bolla</b>
-        <label class="btn g" style="display:flex;align-items:center;justify-content:center;height:72px;font-size:15px;color:var(--ink);border:2px dashed var(--line)"><span id="mzBollaTxt">📄 Scatta la bolla</span><input type="file" id="mzBolla" accept="image/*" capture="environment" class="hide"></label>
-        <span class="s13 b8" id="mzRiep"></span>
-      </div>
+      <label class="hide" id="mzSegnL" style="color:var(--ink);font-size:15px">Hai qualcosa da indicare?<textarea id="mzSegn" rows="2" maxlength="400" placeholder="Es. scatola rotta, merce non fredda, consegna in ritardo…" style="resize:vertical"></textarea><span class="s12 mut">Facoltativo. Arriva subito ad Andrea e Meris.</span></label>
       <button class="btn" id="mzChiudi"></button>
+      <div class="hide" id="mzPronto" style="flex-direction:column;gap:10px">
+        <div id="mzTesto" style="white-space:pre-wrap;background:#fff;border:2px dashed var(--lime);border-radius:14px;padding:14px;font-size:16px"></div>
+        <button class="btn" id="mzSalva">✓ Salva e copia</button>
+        <a class="btn k hide" id="mzWa" target="_blank" rel="noopener" style="align-items:center;justify-content:center;text-decoration:none">📲 Apri WhatsApp</a>
+      </div>
     </div>
   </section>
 
@@ -650,7 +652,6 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     vai('merce'); $('#titolo').textContent = mz.modo === 'arrivo' ? 'Arrivo merce' : 'Nuovo ordine';
     $('#mzForn').classList.remove('hide'); $('#mzLista').classList.add('hide');
     $('#mzFornT').textContent = mz.modo === 'arrivo' ? 'Chi è arrivato?' : 'A chi fai l\'ordine?';
-    $('#mzFotoMerceL').classList.toggle('hide', mz.modo !== 'arrivo'); $('#mzFotoMerceL').style.display = mz.modo === 'arrivo' ? 'flex' : 'none';
     disegnaForn();
   }
   function disegnaForn() {
@@ -661,49 +662,146 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       return `<button data-mzf="${id}" style="border:${ap && mz.modo === 'arrivo' ? '2px solid var(--rosso)' : '1px solid var(--line)'};border-radius:16px;background:#fff;padding:12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:58px"><b>${esc(n)}</b><span class="s12 mut">${esc(sub)}</span></button>`;
     }).join('');
   }
-  $('#mzFotoMerce').onchange = async () => { const f = $('#mzFotoMerce').files[0]; if (!f) return; try { mz.fotoMerce = await fotoDati(f, 1280); toast('Foto della merce pronta'); } catch (e) { toast('Foto non letta', 1); } };
   $('#mzFornL').onclick = async e => {
     const b = e.target.closest('[data-mzf]'); if (!b || !F) return;
-    mz.f = b.dataset.mzf; mz.q = {}; mz.extra = []; mz.bolla = null; $('#mzBollaTxt').textContent = '📄 Scatta la bolla'; $('#mzNota').value = '';
+    mz.f = b.dataset.mzf; mz.q = {}; mz.casa = {}; mz.tocc = {}; mz.extra = []; mz.bolla = null; mz.bl = null; mz.mano = false; letN++; $('#mzBollaTxt').textContent = '📷 Fotografa la bolla'; $('#mzNota').value = ''; $('#mzSegn').value = '';
     mz.ord = mz.modo === 'arrivo' ? Object.values(ordAperti).filter(o => o.fornitore === mz.f && o.stato === 'inviato').sort((a, b) => b.creato - a.creato)[0] || null : null;
-    if (!mz.ord) {
+    {
       try { const d = await F.fs.getDoc(F.fs.doc(F.db, 'catalogoOrdini', mz.f)); mz.cat = d.exists() ? (d.data().righe || []) : []; } catch (x) { mz.cat = []; }
       if (!mz.cat.length) toast('Nessun articolo in elenco per questo fornitore', 1);
     }
     if (mz.ord) (mz.ord.righe || []).forEach(r => { mz.q[r.id] = 0; });
     $('#mzForn').classList.add('hide'); $('#mzLista').classList.remove('hide'); disegnaRighe(); scrollTo(0, 0);
-    if (mz.ord && mz.fotoMerce) riconosci(mz.fotoMerce);
   };
   $('#mzIndietro').onclick = apriMerce;
-  /* riconoscimento della merce dalla foto (Gemini): spunta da solo quello che vede, poi si controlla a mano */
-  let SEG = null;
-  async function riconosci(dataUrl) {
-    if (!mz.ord || !window.ALP) return;
+  /* foto della bolla: la legge (Gemini), la mostra la merce che risulta in bolla; i ragazzi spuntano le quantità. Il confronto con l'ordine si fa alla chiusura e va ai titolari */
+  let SEG = null, letN = 0;
+  async function leggiBolla(dataUrl) {
+    const mia = ++letN, ord = mz.ord, l = mz.cat && mz.cat.length ? mz.cat : ord ? ord.righe || [] : []; if (!window.ALP) return;
+    $('#mzBollaTxt').textContent = '⏳ Leggo la bolla…';
     try {
       if (!SEG) { const d = await F.fs.getDoc(F.fs.doc(F.db, 'segreti', 'app')); SEG = d.exists() ? d.data() : {}; }
-      const l = mz.ord.righe || []; toast('Guardo la foto…');
-      const o = await ALP.leggiFoto(dataUrl, 'merce', SEG.gemini, SEG.modello, l.map(r => r.nome + (r.formato ? ' (' + r.formato + ')' : '') + ' × ' + r.q));
-      let n = 0; (o.trovati || []).forEach(t => { const r = l[Number(t.i)]; if (!r) return; const q = Number(t.q) || 0; mz.q[r.id] = q > 0 && q < r.q ? q : r.q; n++; });
-      disegnaRighe(); tic(true);
-      toast(n ? 'Spuntati ' + n + ' articoli dalla foto: controlla' : 'Non riconosco gli articoli: spunta a mano', !n);
-      if ((o.altri || []).length) mz.extraFoto = o.altri;
-    } catch (e) { toast('Foto non letta: spunta a mano', 1); }
+      const o = await ALP.leggiFoto(dataUrl, 'bolla', SEG.gemini, SEG.modello, l.map(r => r.nome + ' [' + (r.formato || 'PZ') + (r.contenuto ? ', ' + r.contenuto : '') + ']'));
+      if (mia !== letN || ord !== mz.ord) return;                   // nel frattempo ha cambiato fornitore o rifatto la foto
+      const num = x => x === '' || x == null || !isFinite(Number(x)) ? null : Math.round(Number(x) * 100) / 100;
+      const bl = (o.righe || []).filter(x => x && x.desc).slice(0, 80).map(x => { const art = x.i === '' || x.i == null ? null : l[Number(x.i)], q = num(x.q);
+        return { d: String(x.desc).slice(0, 70), um: String(x.um || '').slice(0, 12), q, c: q || 0, ok: false, id: art ? art.id : null, n: art ? num(x.nostro) : null, sic: x.sicuro !== false }; });
+      if (!bl.length) throw new Error('vuota');
+      mz.bl = bl; disegnaRighe(); tic(true); toast('Bolla letta: ora spunta la merce');
+    } catch (e) { if (mia === letN) { mz.mano = true; mz.bl = null; disegnaRighe(); toast('Bolla salvata, ma non riesco a leggerla: spunta a mano', 1); } }
+    if (mia === letN) $('#mzBollaTxt').textContent = '✓ Bolla fotografata (tocca per rifarla)';
   }
-  $('#mzRic').onchange = async () => { const f = $('#mzRic').files[0]; if (!f) return; try { const d = await fotoDati(f, 1280); mz.fotoMerce = mz.fotoMerce || d; riconosci(d); } catch (e) { toast('Foto non letta', 1); } };
   function righeCorrenti() { return mz.ord ? mz.ord.righe || [] : (mz.cat || []).map(r => Object.assign({ q: 0 }, r)); }
+  /* ---- nuovo ordine, uguale alla vecchia app: si scrive quanto c'è in casa, l'ordine = scorta − in casa; giovedì e venerdì vale la scorta weekend ---- */
+  const scortaWe = r => { const g = new Date().getDay(); return (g === 4 || g === 5) && r.scortaWe != null; };
+  const scortaDi = r => scortaWe(r) ? r.scortaWe : r.scorta == null ? null : r.scorta;
+  const virg = x => String(x).replace('.', ','), numIt = s => { const n = Number(String(s).trim().replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
+  function unita(r, q) {
+    const uno = q === 1, u = { 'CARTONE': uno ? 'cartone' : 'cartoni', 'KG': 'kg', 'CASSETTA': uno ? 'cassetta' : 'cassette', 'PACCHETTO': uno ? 'pacchetto' : 'pacchetti', 'BUSTA': uno ? 'busta' : 'buste', 'BUSTA DA 1 KG': uno ? 'busta' : 'buste', 'CARTONCINO': uno ? 'cartoncino' : 'cartoncini' }[String(r.formato).toUpperCase()];
+    return !u ? '' : /^CARTON/.test(r.nome) && /^carton/.test(u) ? 'box ' : u + ' ';
+  }
+  function disegnaOrdine() {
+    const passo = (id, c, v, et) => `<span style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px"><span class="lab">${et}</span><span class="row" style="gap:4px"><button class="btn g" style="height:40px;width:36px;flex:none;padding:0;font-size:20px" data-o="${c}-" data-id="${id}" aria-label="${et} meno">−</button><input inputmode="decimal" autocomplete="off" data-o="${c}" data-id="${id}" value="${v}" aria-label="${et}" style="width:50px;flex:none;padding:8px 2px;text-align:center;font-size:17px;font-weight:800${c === 'o' ? ';color:var(--rosso)' : ''}"><button class="btn g" style="height:40px;width:36px;flex:none;padding:0;font-size:20px" data-o="${c}+" data-id="${id}" aria-label="${et} più">+</button></span></span>`;
+    $('#mzRighe').innerHTML = (mz.cat || []).map(r => { const s = scortaDi(r);
+      return `<div data-riga="${r.id}" style="border:2px solid var(--line);border-radius:16px;padding:10px;margin-top:8px;display:flex;flex-direction:column;gap:8px"><span><b>${esc(r.nome)}</b><br><span class="s12 mut">${esc(String(r.formato || '').toLowerCase())}${s == null ? ' · scorta da decidere' : ' · scorta ' + virg(s) + (scortaWe(r) ? ' (weekend)' : '')}</span></span><span class="row" style="gap:6px">${passo(r.id, 'c', '', 'IN CASA')}${passo(r.id, 'o', '0', 'ORDINA')}</span></div>`; }).join('');
+    contaOrdine();
+  }
+  function contaOrdine() {
+    const l = mz.cat || [];
+    $('#mzRiepO').textContent = 'Contati ' + l.filter(r => mz.casa[r.id] != null).length + ' su ' + l.length + ' · da ordinare ' + l.filter(r => mz.q[r.id] > 0).length;
+    $('#mzPronto').classList.add('hide'); $('#mzPronto').style.display = 'none';
+  }
+  function calcolaOrdine(id, campo) {
+    const r = (mz.cat || []).find(x => x.id === id), s = scortaDi(r), el = $('#mzRighe').querySelector(`[data-riga="${id}"]`);
+    if (!mz.tocc[id] && s != null) mz.q[id] = mz.casa[id] == null ? 0 : Math.max(0, Math.round((s - mz.casa[id]) * 100) / 100);
+    if (campo !== 'c') el.querySelector('[data-o="c"]').value = mz.casa[id] == null ? '' : virg(mz.casa[id]);
+    if (campo !== 'o') el.querySelector('[data-o="o"]').value = virg(mz.q[id] || 0);
+    el.style.borderColor = mz.q[id] > 0 ? 'var(--rosso)' : 'var(--line)'; contaOrdine();
+  }
+  $('#mzRighe').addEventListener('click', e => {
+    const b = e.target.closest('button[data-o]'); if (!b) return; const id = b.dataset.id, d = b.dataset.o[1] === '+' ? 1 : -1, tondo = x => Math.max(0, Math.round((x + d) * 100) / 100);
+    if (b.dataset.o[0] === 'c') { mz.casa[id] = tondo(mz.casa[id] || 0); mz.tocc[id] = false; } else { mz.q[id] = tondo(mz.q[id] || 0); mz.tocc[id] = true; }
+    calcolaOrdine(id);
+  });
+  $('#mzRighe').addEventListener('input', e => {
+    const i = e.target.closest('input[data-o]'); if (!i) return; const id = i.dataset.id;
+    if (i.dataset.o === 'c') { if (i.value.trim() && isNaN(Number(i.value.trim().replace(',', '.')))) return; if (i.value.trim()) mz.casa[id] = numIt(i.value); else delete mz.casa[id]; mz.tocc[id] = false; }
+    else { mz.q[id] = numIt(i.value); mz.tocc[id] = true; }
+    calcolaOrdine(id, i.dataset.o);
+  });
+  function righeOrdine() { return (mz.cat || []).filter(r => mz.q[r.id] > 0).map(r => ({ id: r.id, nome: r.nome, formato: r.formato || '', q: mz.q[r.id], casa: mz.casa[r.id] == null ? null : mz.casa[r.id], scorta: scortaDi(r) })); }
+  function preparaOrdine() {
+    const righe = righeOrdine(), manca = (mz.cat || []).filter(r => mz.casa[r.id] == null && !(mz.q[r.id] > 0)).length, nota = $('#mzNota').value.trim();
+    if (!righe.length) return toast('Non c\'è niente da ordinare', 1);
+    if (manca && !confirm('Non hai contato ' + manca + ' prodotti: non verranno ordinati. Continuo?')) return;
+    $('#mzTesto').textContent = nomeF(mz.f) + '\n' + righe.map(r => virg(r.q) + ' ' + unita(r, r.q) + r.nome.toLowerCase()).join('\n') + (nota ? '\n\n' + nota : '');
+    $('#mzWa').classList.add('hide'); $('#mzSalva').disabled = false; $('#mzSalva').textContent = '✓ Salva e copia';
+    $('#mzPronto').classList.remove('hide'); $('#mzPronto').style.display = 'flex'; $('#mzPronto').scrollIntoView({ behavior: 'smooth' });
+  }
+  function copiaTesto(t) {
+    const classico = () => { const a = document.createElement('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok; };
+    try { return navigator.clipboard.writeText(t).then(() => true, classico); } catch (e) { return Promise.resolve(classico()); }
+  }
+  $('#mzRighe').addEventListener('click', e => { if (e.target.id === 'mzMano') { mz.mano = true; disegnaRighe(); } });
+  $('#mzNota').addEventListener('input', () => { if (mz.modo === 'ordine') contaOrdine(); });
+  $('#mzSalva').onclick = async () => {
+    if (!F) return; const { fs, db } = F, now = Date.now(), t = $('#mzTesto').textContent, righe = righeOrdine();
+    $('#mzSalva').disabled = true; $('#mzSalva').textContent = 'Salvo…';
+    const copia = copiaTesto(t);                                    // subito, finché il telefono considera valido il tocco
+    try {
+      const ref = await fs.addDoc(fs.collection(db, 'ordiniFornitori'), { fornitore: mz.f, nomeFornitore: nomeF(mz.f), righe, stato: 'bozza', creatoDa: me.nome, creato: now, data: oggi(), note: $('#mzNota').value.trim(), agg: now });
+      await fs.updateDoc(ref, { stato: 'inviato', agg: Date.now() });
+    } catch (e) { $('#mzSalva').disabled = false; $('#mzSalva').textContent = '✓ Salva e copia'; return toast('Ordine non salvato: riprova', 1); }
+    const ok = await copia; $('#mzSalva').textContent = ok ? '✓ Salvato e copiato' : '✓ Salvato';
+    $('#mzWa').href = 'https://wa.me/?text=' + encodeURIComponent(t); $('#mzWa').classList.remove('hide'); $('#mzWa').style.display = 'flex';
+    toast(ok ? 'Salvato e copiato: incollalo nel gruppo ORDINI FORNITORI' : 'Ordine salvato: premi "Apri WhatsApp"');
+  };
+  /* merce scritta in bolla: una spunta per riga, − e + se la quantità contata è diversa */
+  function disegnaBolla() {
+    $('#mzRighe').innerHTML = mz.bl.map((x, i) => `<div class="task" style="gap:8px"><button class="chk" style="background:${x.ok ? 'var(--lime)' : '#fff'}" data-bt="${i}" aria-label="Spunta">${x.ok ? OK : ''}</button><span style="flex:1;display:flex;flex-direction:column"><b>${esc(x.d)}</b><span class="s12 mut">in bolla: ${x.q == null ? 'quantità non leggibile, contala' : virg(x.q) + ' ' + esc(x.um)}</span>${x.ok && x.q != null && x.c !== x.q ? `<span class="s12 b8" style="color:var(--rosso)">contati ${virg(x.c)}</span>` : ''}</span><span class="row" style="gap:6px;flex:none"><button class="btn g" style="height:38px;width:36px;padding:0" data-bm="${i}" aria-label="meno">−</button><b style="min-width:30px;text-align:center">${virg(x.c)}</b><button class="btn g" style="height:38px;width:36px;padding:0" data-bp="${i}" aria-label="più">+</button></span></div>`).join('')
+      + mz.extra.map(x => `<div class="li"><span>➕ ${esc(x.nome)}</span><b>${esc(x.q)}</b></div>`).join('');
+  }
+  $('#mzRighe').addEventListener('click', e => {
+    const t = e.target.closest('[data-bt],[data-bm],[data-bp]'); if (!t || !mz.bl) return;
+    const x = mz.bl[t.dataset.bt || t.dataset.bm || t.dataset.bp];
+    if (t.dataset.bt) x.ok = !x.ok; else { x.c = Math.max(0, Math.round((x.c + (t.dataset.bp ? 1 : -1)) * 100) / 100); x.ok = true; }
+    tic(); disegnaRighe();
+  });
+  /* controllo: contato contro bolla, poi contro l'ordine. arr = quantità arrivate nel nostro formato (senza le righe non confrontabili) */
+  function controlloBolla() {
+    const out = [], arr = {}, dub = {}, extra = [];
+    mz.bl.forEach(x => {
+      if (x.q != null && x.c !== x.q) out.push(x.d + ': in bolla ' + virg(x.q) + ', contati ' + virg(x.c));
+      if (!x.id) { extra.push(x); return; }
+      if (x.n == null || !x.sic || !x.q) dub[x.id] = x; else arr[x.id] = Math.round(((arr[x.id] || 0) + x.n * x.c / x.q) * 100) / 100;
+    });
+    if (!mz.ord) return { out: ['Arrivo senza ordine'].concat(out), arr };
+    const ord = {}; (mz.ord.righe || []).forEach(r => { ord[r.id] = r;
+      if (dub[r.id]) out.push(r.nome + ': ordinati ' + virg(r.q) + ' ' + String(r.formato || '').toLowerCase() + ', in bolla ' + dub[r.id].d + ' ' + virg(dub[r.id].c) + ' ' + dub[r.id].um + ' (da controllare)');
+      else if (!arr[r.id]) out.push('MANCA ' + r.nome + ' (ordinati ' + virg(r.q) + ')');
+      else if (arr[r.id] < r.q) out.push('MANCA ' + r.nome + ': arrivati ' + virg(arr[r.id]) + ' di ' + virg(r.q));
+      else if (arr[r.id] > r.q) out.push('IN PIÙ ' + r.nome + ': arrivati ' + virg(arr[r.id]) + ', ordinati ' + virg(r.q)); });
+    mz.bl.forEach(x => { if (x.id && !ord[x.id] && x.c > 0) out.push('NON ORDINATO ' + x.d + ' (' + virg(x.c) + ' ' + x.um + ')'); });
+    extra.forEach(x => { if (x.c > 0) out.push('NON ORDINATO o non riconosciuto ' + x.d + ' (' + virg(x.c) + ' ' + x.um + ')'); });
+    mz.extra.forEach(x => out.push('NON IN BOLLA ' + x.nome + ' (' + x.q + ')'));
+    return { out, arr };
+  }
   function disegnaRighe() {
     const arr = mz.modo === 'arrivo', l = righeCorrenti();
     $('#mzListaT').textContent = nomeF(mz.f);
-    $('#mzListaS').textContent = arr ? (mz.ord ? 'Ordinato il ' + dataIt(mz.ord.data) + ' da ' + mz.ord.creatoDa + ' · tocca la riga se è arrivato tutto, − e + se ne arriva meno o di più' : 'Nessun ordine aperto: segna quello che è arrivato') : 'Scrivi le quantità da ordinare';
+    $('#mzListaS').textContent = arr ? (mz.bl ? 'Questa è la merce scritta in bolla: spunta ogni riga dopo averla contata. Se la quantità è diversa correggi con − e +.' : 'Fotografa la bolla: ti mostro la merce da spuntare.') : 'Scrivi quanto c\'è in casa. L\'ordine si calcola da solo; puoi correggerlo con + e −.';
+    $('#mzRiepO').classList.toggle('hide', arr); $('#mzPronto').classList.add('hide'); $('#mzPronto').style.display = 'none';
+    const attesa = arr && !mz.bl && !mz.mano; ['mzExtra', 'mzChiudi', 'mzRiep', 'mzSegnL'].forEach(x => $('#' + x).classList.toggle('hide', attesa || (x !== 'mzChiudi' && !arr)));
+    if (!arr) disegnaOrdine(); else if (mz.bl) disegnaBolla(); else if (attesa) $('#mzRighe').innerHTML = '<button class="s13 b8" id="mzMano" style="border:none;background:none;color:var(--muted);padding:12px 0">Non ho la bolla: spunto a mano</button>'; else
     $('#mzRighe').innerHTML = l.map(r => {
       const v = mz.q[r.id] || 0, ok = arr && mz.ord && v >= (r.q || 0) && v > 0;
       const qta = `<span class="row" style="gap:6px;flex:none"><button class="btn g" style="height:34px;width:34px;padding:0" data-mzm="${r.id}">−</button><b style="min-width:${arr && mz.ord ? 44 : 22}px;text-align:center">${v}${arr && mz.ord ? ' di ' + r.q : ''}</b><button class="btn g" style="height:34px;width:34px;padding:0" data-mzp="${r.id}">+</button></span>`;
-      return `<div class="task ${ok ? 'ok' : ''}" style="gap:8px">${arr && mz.ord ? `<button class="chk" style="background:${ok ? 'var(--lime)' : '#fff'}" data-mzt="${r.id}">${ok ? OK : ''}</button>` : ''}<span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(r.nome)}</span><span class="s12 mut">${esc([r.formato, r.contenuto].filter(String).join(' · '))}</span></span>${qta}</div>`;
+      return `<div class="task ${ok ? 'ok' : ''}" style="gap:8px">${arr && mz.ord ? `<button class="chk" style="background:${ok ? 'var(--lime)' : '#fff'}" data-mzt="${r.id}">${ok ? OK : ''}</button>` : ''}<span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(r.nome)}</span><span class="s12 mut">${esc([r.formato, r.contenuto].filter(Boolean).join(' · '))}</span></span>${qta}</div>`;
     }).join('') + mz.extra.map(x => `<div class="li"><span>➕ ${esc(x.nome)}</span><b>${esc(x.q)}</b></div>`).join('');
-    $('#mzRicL').classList.toggle('hide', !(arr && mz.ord)); $('#mzRicL').style.display = arr && mz.ord ? 'flex' : 'none';
-    $('#mzExtra').classList.toggle('hide', !arr); $('#mzNotaL').classList.toggle('hide', arr); $('#mzBollaB').classList.toggle('hide', !arr); $('#mzBollaB').style.display = arr ? 'flex' : 'none';
-    $('#mzChiudi').textContent = arr ? '✓ Chiudi arrivo merce' : 'Invia ordine su WhatsApp';
-    if (arr) { const d = diff(); $('#mzRiep').textContent = mz.ord ? `${l.filter(r => (mz.q[r.id] || 0) >= r.q).length} di ${l.length} arrivati` + (d.length ? ' · ' + d.length + ' differenze' : '') : l.filter(r => mz.q[r.id]).length + ' articoli segnati'; }
+    $('#mzNotaL').classList.toggle('hide', arr); $('#mzBollaB').classList.toggle('hide', !arr); $('#mzBollaB').style.display = arr ? 'flex' : 'none';
+    $('#mzChiudi').textContent = arr ? '✓ Chiudi arrivo merce' : 'Prepara ordine';
+    if (arr && mz.bl) $('#mzRiep').textContent = 'Spuntate ' + mz.bl.filter(x => x.ok).length + ' righe su ' + mz.bl.length;
+    else if (arr) { const d = diff(); $('#mzRiep').textContent = mz.ord ? `${l.filter(r => (mz.q[r.id] || 0) >= r.q).length} di ${l.length} arrivati` + (d.length ? ' · ' + d.length + ' differenze' : '') : l.filter(r => mz.q[r.id]).length + ' articoli segnati'; }
   }
   function diff() {
     if (!mz.ord) return [];
@@ -717,48 +815,40 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
     tic(); disegnaRighe();
   };
   $('#mzExtra').onclick = () => { const n = prompt('Cosa è arrivato in più?'); if (!n) return; const q = prompt('Quanti?', '1'); mz.extra.push({ nome: n.trim().slice(0, 60), q: String(q || '1').slice(0, 10) }); disegnaRighe(); };
-  $('#mzBolla').onchange = async () => { const f = $('#mzBolla').files[0]; if (!f) return; try { mz.bolla = await fotoDati(f, 1600); $('#mzBollaTxt').textContent = '✓ Bolla pronta (tocca per rifarla)'; } catch (e) { toast('Foto non letta', 1); } };
+  $('#mzBolla').onchange = async () => { const f = $('#mzBolla').files[0]; $('#mzBolla').blur(); if (!f) return; try { mz.bolla = await fotoDati(f, 1600); $('#mzBolla').value = ''; } catch (e) { return toast('Foto non letta', 1); } leggiBolla(mz.bolla); };
   $('#mzChiudi').onclick = async () => {
     if (!F) return; const { fs, db } = F, now = Date.now();
-    if (mz.modo === 'ordine') {
-      const righe = (mz.cat || []).filter(r => mz.q[r.id]).map(r => ({ id: r.id, nome: r.nome, formato: r.formato || '', q: mz.q[r.id] }));
-      if (!righe.length) return toast('Metti almeno una quantità', 1);
-      const nota = $('#mzNota').value.trim();
-      try {
-        const ref = await fs.addDoc(fs.collection(db, 'ordiniFornitori'), { fornitore: mz.f, nomeFornitore: nomeF(mz.f), righe, stato: 'bozza', creatoDa: me.nome, creato: now, data: oggi(), note: nota, agg: now });
-        await fs.updateDoc(ref, { stato: 'inviato', agg: Date.now() });
-      } catch (e) { return toast('Ordine non salvato: riprova', 1); }
-      const testo = 'Ciao, ordine Amo la Pizza di Andrea (' + dataIt(oggi()) + '):\n' + righe.map(r => '• ' + r.nome + (r.formato ? ' (' + r.formato + ')' : '') + ': ' + r.q).join('\n') + (nota ? '\n' + nota : '') + '\nGrazie!';
-      toast('Ordine salvato'); location.href = 'https://wa.me/?text=' + encodeURIComponent(testo); vai('oggi'); return;
-    }
-    const l = righeCorrenti(), segnati = mz.ord ? l : l.filter(r => mz.q[r.id]);
-    if (!segnati.length && !mz.extra.length) return toast('Segna almeno un articolo', 1);
+    if (mz.modo === 'ordine') return preparaOrdine();
+    const l = righeCorrenti(), segnati = mz.bl ? l.filter(r => mz.bl.some(x => x.id === r.id)) : mz.ord ? l : l.filter(r => mz.q[r.id]);
+    if (mz.bl) { const n = mz.bl.filter(x => !x.ok).length; if (n) return toast('Mancano ' + n + ' righe da spuntare. Se un prodotto non c\'è metti 0', 1); }
+    else if (!segnati.length && !mz.extra.length) return toast('Segna almeno un articolo', 1);
     if (!mz.bolla && !confirm('Chiudere senza la foto della bolla?')) return;
-    const d = diff(), spunteQ = {}; segnati.forEach(r => { spunteQ[r.id] = mz.q[r.id] || 0; });
-    const nota = mz.extra.map(x => 'Non ordinato: ' + x.nome + ' × ' + x.q).join('\n');
+    const segn = $('#mzSegn').value.trim().replace(/\s*\n\s*/g, ' · ');
+    const cb = mz.bl ? controlloBolla() : null, d = cb ? cb.out : diff(), spunteQ = {}; if (cb) Object.assign(spunteQ, cb.arr); else segnati.forEach(r => { spunteQ[r.id] = mz.q[r.id] || 0; });
+    const nota = cb ? ['Controllo da bolla'].concat(d.map(x => '• ' + x)).join('\n').slice(0, 4000) : mz.extra.map(x => 'Non ordinato: ' + x.nome + ' × ' + x.q).join('\n');
     $('#mzChiudi').disabled = true; toast('Salvo…');
     try {
       let ref;
       if (mz.ord) ref = fs.doc(db, 'ordiniFornitori', mz.ord.id);
       else ref = await fs.addDoc(fs.collection(db, 'ordiniFornitori'), { fornitore: mz.f, nomeFornitore: nomeF(mz.f), righe: [], stato: 'bozza', creatoDa: me.nome, creato: now, data: oggi(), note: '', agg: now });
-      const upd = { stato: 'ricevuto', spunte: spunteQ, ricevutoDa: me.nome, agg: Date.now(), note: [mz.ord ? mz.ord.note || '' : 'Arrivo senza ordine', nota].filter(String).join('\n') };
+      const upd = { stato: 'ricevuto', spunte: spunteQ, ricevutoDa: me.nome, agg: Date.now(), note: [mz.ord ? mz.ord.note || '' : 'Arrivo senza ordine', nota, segn ? 'SEGNALAZIONE: ' + segn : ''].filter(String).join('\n') };
       if (!mz.ord) upd.righe = segnati.map(r => ({ id: r.id, nome: r.nome, formato: r.formato || '', q: 0 }));
       await fs.updateDoc(ref, upd);
-      const base = { fornitore: mz.f, ordine: ref.id, data: oggi(), ms: Date.now(), caricataDa: me.nome, agg: Date.now(), differenze: mz.ord ? d : ['Arrivo senza ordine'] };
+      const base = { fornitore: mz.f, ordine: ref.id, data: oggi(), ms: Date.now(), caricataDa: me.nome, agg: Date.now(), segnalazione: segn, differenze: mz.ord || cb ? d : ['Arrivo senza ordine'], righe: (mz.bl || []).map(x => ({ d: x.d, um: x.um, q: x.q, contati: x.c, articolo: x.id, nostro: x.n, sicuro: x.sic })) };
       if (mz.bolla) await fs.addDoc(fs.collection(db, 'bolle'), Object.assign({ tipo: 'bolla', img: mz.bolla }, base));
-      if (mz.fotoMerce) await fs.addDoc(fs.collection(db, 'bolle'), Object.assign({ tipo: 'merce', img: mz.fotoMerce }, base));
-      tic(true); toast(d.length ? 'Chiuso · ' + d.length + ' differenze segnalate ad Andrea' : 'Arrivo merce chiuso ✓'); mz = { modo: 'arrivo' }; vai('oggi');
+      tic(true); toast('Arrivo merce chiuso ✓ Grazie!'); mz = { modo: 'arrivo' }; vai('oggi');
     } catch (e) { console.log(e); toast('Non salvato: riprova', 1); }
     $('#mzChiudi').disabled = false;
   };
   function renderArrivi() {
     if (me.r !== 'titolare') return;
     const l = Object.values(ordTutti).filter(o => o.stato === 'ricevuto').sort((a, b) => b.agg - a.agg);
-    const dif = o => { const out = []; (o.righe || []).forEach(r => { const v = (o.spunte || {})[r.id] || 0; if (v !== r.q) out.push(r.q ? (v ? r.nome + ': ' + v + ' di ' + r.q : r.nome + ': non arrivato') : r.nome + ': non ordinato (' + v + ')'); }); String(o.note || '').split('\n').filter(x => /^Non ordinato/.test(x)).forEach(x => out.push(x)); return out; };
+    const dif = o => { const nl = String(o.note || '').split('\n'); if (nl.includes('Controllo da bolla')) return nl.filter(x => x.startsWith('• ')).map(x => x.slice(2)); const out = []; (o.righe || []).forEach(r => { const v = (o.spunte || {})[r.id] || 0; if (v !== r.q) out.push(r.q ? (v ? r.nome + ': ' + v + ' di ' + r.q : r.nome + ': non arrivato') : r.nome + ': non ordinato (' + v + ')'); }); String(o.note || '').split('\n').filter(x => /^Non ordinato/.test(x)).forEach(x => out.push(x)); return out; };
     const conD = l.filter(o => dif(o).length).length;
     $('#arrN').textContent = conD ? conD + ' con differenze' : ''; $('#arrN').style.color = 'var(--rosso)';
     const aperti = Object.values(ordTutti).filter(o => o.stato === 'inviato').map(o => `<div class="li"><span><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b><br><span class="s12 mut">ordinato il ${dataIt(o.data)} da ${esc(o.creatoDa)} · da ricevere</span></span></div>`).join('');
-    $('#arrL').innerHTML = aperti + (l.length ? l.map(o => { const d = dif(o); return `<div class="li" style="align-items:flex-start;padding:8px 0"><span style="flex:1"><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b> <span class="s12 mut">${dataIt(o.data)} · ricevuto da ${esc(o.ricevutoDa || '')}</span>${d.length ? d.map(x => `<br><span class="s12" style="color:var(--rosso)">• ${esc(x)}</span>`).join('') : '<br><span class="s12" style="color:#4a4d00">Tutto come ordinato</span>'}</span></div>`; }).join('') : (aperti ? '' : '<span class="s13 mut">Nessun arrivo negli ultimi 14 giorni.</span>'));
+    const segnO = o => String(o.note || '').split('\n').filter(x => x.startsWith('SEGNALAZIONE: ')).map(x => `<br><span class="s12 b8">💬 ${esc(x.slice(14))}</span>`).join('');
+    $('#arrL').innerHTML = aperti + (l.length ? l.map(o => { const d = dif(o); return `<div class="li" style="align-items:flex-start;padding:8px 0"><span style="flex:1"><b>${esc(o.nomeFornitore || nomeF(o.fornitore))}</b> <span class="s12 mut">${dataIt(o.data)} · ricevuto da ${esc(o.ricevutoDa || '')}</span>${d.length ? d.map(x => `<br><span class="s12" style="color:var(--rosso)">• ${esc(x)}</span>`).join('') : '<br><span class="s12" style="color:#4a4d00">Tutto come ordinato</span>'}${segnO(o)}</span></div>`; }).join('') : (aperti ? '' : '<span class="s13 mut">Nessun arrivo negli ultimi 14 giorni.</span>'));
   }
 
   /* ---------- PREZZI FORNITORI (titolari) ---------- */
