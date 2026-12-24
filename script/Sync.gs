@@ -619,6 +619,32 @@ function hubArchiviaFoto_() {
 
 /* ---------- promemoria (notifiche push) ---------- */
 const hhmm_ = function (t) { const p = String(t || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); };
+/** Ritiri rifiuti di San Paolo d'Argon, SOLO 2027 (calendario Servizi Comunali). g = giorno del ritiro aaaa-mm-gg. Copia uguale in hub/index.html e script/Sync.gs. */
+function rifiutiDel(g) {
+  if (String(g).slice(0, 4) !== '2027') return [];
+  const n = Math.round((Date.parse(g + 'T00:00:00Z') - Date.parse('2027-01-05T00:00:00Z')) / 864e5), s = ((n % 14) + 14) % 14, out = [];   // 5/1/2027 = primo martedì del vetro
+  if (n < 0) return out;
+  if (s === 0) out.push('vetro e lattine');
+  if (s === 1) out.push('plastica');
+  if (s === 8) out.push('carta');
+  if (s % 7 === 2) out.push('indifferenziato', 'umido');
+  if (s % 7 === 6 && g >= '2027-05-03' && g <= '2027-09-27') out.push('umido');   // lunedì, solo da maggio a settembre
+  return out;
+}
+/** Alle 17:30 della sera prima del ritiro: avvisa i rider con un turno che finisce dopo le 17:30 e tutti i responsabili. */
+function hubAvvisoRifiuti_(now, m, turni) {
+  if (m < 17 * 60 + 30 || m >= 18 * 60 + 30) return;
+  const oggi = data_(now), c = CacheService.getScriptCache(), k = 'hrif_' + oggi; if (c.get(k)) return;
+  const cosa = rifiutiDel(data_(new Date(now.getTime() + 864e5))); if (!cosa.length) return;
+  c.put(k, '1', 21600);
+  hubStaff_().forEach(function (s) {
+    if (String(s.Attivo).toUpperCase() === 'NO') return;
+    const r = String(s.Ruolo).toLowerCase(), sera = (turni[s.Nome] || []).some(function (p) { return hhmm_(p[1]) > 17 * 60 + 30 || hhmm_(p[1]) <= hhmm_(p[0]); });
+    if (/responsabile/.test(r) || (/rider/.test(r) && sera)) {
+      try { hubPush_(s.Nome, '🗑️ Rifiuti da portare fuori', 'Domani ritirano: ' + cosa.join(', ') + '. Portali fuori stasera.'); } catch (e) { console.log('Rifiuti ' + s.Nome + ': ' + e); }
+    }
+  });
+}
 /** Ogni minuto: "Ricordati di timbrare" 3 min prima di ogni turno, "Non hai timbrato?" 20 min dopo la fine se manca l'uscita. */
 function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
@@ -629,6 +655,7 @@ function hubPromemoria() {
   const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
   if (!turni) { turni = hubTurniGiorno_(oggi, hubLista_('staffOrari'), hubLista_('staffEccezioni')); c.put(kt, JSON.stringify(turni), 600); }
+  try { hubAvvisoRifiuti_(now, m, turni); } catch (e) { console.log('Rifiuti: ' + e); }
   let timbr = null;
   Object.keys(turni).forEach(function (n) {
     turni[n].forEach(function (p) {

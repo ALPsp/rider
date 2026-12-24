@@ -522,14 +522,35 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   }
   $('#strip').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { selDay = b.dataset.day; const s = $('#strip').scrollLeft; renderStrip(); $('#strip').scrollLeft = s; } };
 
+  /** Ritiri rifiuti di San Paolo d'Argon, SOLO 2027 (calendario Servizi Comunali). g = giorno del ritiro aaaa-mm-gg. Copia uguale in hub/index.html e script/Sync.gs. */
+  function rifiutiDel(g) {
+    if (String(g).slice(0, 4) !== '2027') return [];
+    const n = Math.round((Date.parse(g + 'T00:00:00Z') - Date.parse('2027-01-05T00:00:00Z')) / 864e5), s = ((n % 14) + 14) % 14, out = [];   // 5/1/2027 = primo martedì del vetro
+    if (n < 0) return out;
+    if (s === 0) out.push('vetro e lattine');
+    if (s === 1) out.push('plastica');
+    if (s === 8) out.push('carta');
+    if (s % 7 === 2) out.push('indifferenziato', 'umido');
+    if (s % 7 === 6 && g >= '2027-05-03' && g <= '2027-09-27') out.push('umido');   // lunedì, solo da maggio a settembre
+    return out;
+  }
+  /** Mansione automatica della sera prima del ritiro (fissata in alto, 17:30–18:30); null se domani non ritirano niente. */
+  function mansioneRifiuti() {
+    const d = new Date(); d.setDate(d.getDate() + 1); const cosa = rifiutiDel(ymd(d));
+    return cosa.length ? { id: 'rifiuti', titolo: 'Porta fuori: ' + cosa.join(', '), nota: 'Domani mattina li ritirano.', gruppo: 'Rifiuti', entro: '18:30', dalle: '17:30' } : null;
+  }
+  function rifiutiMiei() {
+    const m = mansioneRifiuti(), rr = [].concat(me.rr || me.r), t = turni[oggi()]; if (!m || hm(new Date()) < m.dalle) return [];
+    return rr.indexOf('responsabile') >= 0 || (rr.indexOf('rider') >= 0 && t && (t.fine > m.dalle || t.fine <= t.inizio)) ? [m] : [];
+  }
   function mieMansioni() {
     const dow = new Date().getDay(), f = fascia();
-    return Object.values(mansioni).filter(m => m.attiva !== false && (m.ruoli || []).some(r => r === 'tutti' || (me.rr || [me.r]).indexOf(r) >= 0) && (m.giorni || []).indexOf(dow) >= 0 && (m.fascia === 'sempre' || m.fascia === f))
-      .sort((a, b) => String(a.entro).localeCompare(String(b.entro)) || String(a.gruppo || '').localeCompare(String(b.gruppo || '')) || (a.ordine || 0) - (b.ordine || 0) || String(a.titolo).localeCompare(String(b.titolo)));
+    return rifiutiMiei().concat(Object.values(mansioni).filter(m => m.attiva !== false && (m.ruoli || []).some(r => r === 'tutti' || (me.rr || [me.r]).indexOf(r) >= 0) && (m.giorni || []).indexOf(dow) >= 0 && (m.fascia === 'sempre' || m.fascia === f))
+      .sort((a, b) => String(a.entro).localeCompare(String(b.entro)) || String(a.gruppo || '').localeCompare(String(b.gruppo || '')) || (a.ordine || 0) - (b.ordine || 0) || String(a.titolo).localeCompare(String(b.titolo))));
   }
   function rigaM(m, breve) {
     const s = spunte[m.id], ok = !!s;
-    return `<button class="task ${ok ? 'ok' : ''}" data-m="${m.id}"><span class="chk">${ok ? OK : ''}</span><span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(m.titolo)}</span>${m.nota && !ok && !breve ? `<span class="s12" style="color:var(--ink);opacity:.75;white-space:pre-line">${esc(m.nota)}</span>` : ''}<span class="s12 mut">${ok ? (s.foto ? 'Foto inviata · ' : 'Fatto alle ') + hm(new Date(s.ms)) : 'Entro le ' + esc(m.entro) + (m.foto ? ' · serve la foto' : '')}</span></span>${m.foto && !ok ? '<span class="pill">SCATTA</span>' : ''}</button>`;
+    return `<button class="task ${ok ? 'ok' : ''}" data-m="${m.id}"><span class="chk">${ok ? OK : ''}</span><span style="flex:1;display:flex;flex-direction:column"><span class="t">${esc(m.titolo)}</span>${m.nota && !ok && !breve ? `<span class="s12" style="color:var(--ink);opacity:.75;white-space:pre-line">${esc(m.nota)}</span>` : ''}<span class="s12 mut">${ok ? (s.foto ? 'Foto inviata · ' : 'Fatto alle ') + hm(new Date(s.ms)) : (m.dalle ? '📌 Dalle ' + m.dalle + ' alle ' : 'Entro le ') + esc(m.entro) + (m.foto ? ' · serve la foto' : '')}</span></span>${m.foto && !ok ? '<span class="pill">SCATTA</span>' : ''}</button>`;
   }
   function renderMansioni() {
     const l = mieMansioni(), fatte = l.filter(m => spunte[m.id]).length, pc = l.length ? Math.max(3, fatte / l.length * 100) : 0;
@@ -550,7 +571,7 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
   let fotoPer = null;
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b || !F) return;
-    const m = mansioni[b.dataset.m], id = oggi() + '__' + me.nome + '__' + m.id;
+    const m = mansioni[b.dataset.m] || (b.dataset.m === 'rifiuti' && mansioneRifiuti()); if (!m) return; const id = oggi() + '__' + me.nome + '__' + m.id;
     if (spunte[m.id]) { await F.fs.deleteDoc(F.fs.doc(F.db, 'spunte', id)).catch(() => toast('Non riesco a togliere la spunta', 1)); return; }
     if (m.foto) { fotoPer = m; $('#cam').value = ''; $('#cam').click(); return; }
     spunta(m, false);
@@ -894,6 +915,8 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
       if ((m.ruoli || []).indexOf('tutti') < 0 && (m.ruoli || []).indexOf(ult[nome].r) < 0) return;
       out.push(`<div class="li"><span><b>${esc(m.titolo)}</b><br><span class="s12 mut">${esc(nome)} · entro le ${esc(m.entro)}</span></span></div>`);
     }));
+    const rif = mansioneRifiuti();                              // rifiuti: basta che li porti fuori uno
+    if (rif && rif.entro < ora && !Object.values(tutteSpunte).some(x => x.mid === 'rifiuti')) out.unshift(`<div class="li"><span><b>${esc(rif.titolo)}</b><br><span class="s12 mut">nessuno ha spuntato · entro le ${rif.entro}</span></span></div>`);
     $('#nonFatte').innerHTML = out.length ? out.join('') : '<span class="s13 mut">Tutto in regola.</span>';
     if (me.r === 'titolare') {                                  // titolari: tutte le mansioni di tutti, man mano che le spuntano
       const sp = Object.values(tutteSpunte).sort((a, b) => b.ms - a.ms);

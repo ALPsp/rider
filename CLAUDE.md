@@ -63,6 +63,9 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Regole: raggio GPS 50 m, tieni premuto 2 s (con vibrazione), posizione solo alla timbratura; promemoria 3 min prima e 20 min dopo la fine. Fluida NON si usa.
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
 
+- Rifiuti (calendario comune 2027, senza pannolini e assorbenti per scelta di Andrea): `rifiutiDel(g)`, copia uguale in `hub/index.html` e `script/Sync.gs`. Notifica alle 17:30 della sera prima a rider di turno la sera + tutti i responsabili;
+  mansione automatica fissata in alto 17:30–18:30 (spunta `mid: 'rifiuti'`). Vale SOLO per il 2027: a dicembre serve il calendario nuovo.
+
 ## Database unico 2027
 - Mappa di tutte le raccolte, chi legge e chi scrive: `DATABASE.md`. Regole online = `script/firestore.rules` (pubblicate il 14/12/2026; `firestore-2027.rules` è la stessa versione). Console: /u/1/ (account amolapizzadiandrea), editor CodeMirror: `document.querySelector('.cm-content').cmView.view`.
 - Prezzi, costi, fatture in raccolte separate visibili solo ai titolari. Food cost oggi nel Foglio "ORDINI FORNITORI GENERALI DEFINITIVO 2027" (id 1qus5JtV4pdLXR4Q-IirQAJXwO98Ye9cnR9R7Gz-XeyU).
