@@ -67,7 +67,13 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
   e in `puo(k, base)` (firestore.rules): se si cambia una, cambiare anche l'altra. `permessi/_STAFF` = nomi e ruoli, lo scrive `hubStaffPermessi_` ogni 15 min. I titolari vedono sempre tutto. `cassaS` (cassa per cassiere) è da costruire.
   Formazione e Consegne nascondono solo il pulsante (manuale e app rider hanno un loro indirizzo). Regole di prima: `script/firestore-prima-dei-permessi.rules`.
 
-- Rifiuti (calendario comune 2027, senza pannolini e assorbenti per scelta di Andrea): `rifiutiDel(g)`, copia uguale in `hub/index.html` e `script/Sync.gs`. Notifica alle 17:30 della sera prima a rider di turno la sera + tutti i responsabili;
+- File dell'app (divisi il 24/12/2026): `hub/index.html` = solo pagina; `hub/hub.css`; `hub/js/` un file per sezione (base, dati, oggi, permessi, fornitori, cassa, gestione, notifiche, richieste, bacheca, orari, avvio per ultimo),
+  script normali che condividono le variabili: niente nomi doppi tra file. `hub/js/locale.js` = tutto quello che cambia da un locale all'altro. File nuovo → aggiungerlo in index.html e in `hub/sw.js`.
+- Script: `hubOrario` (timbrature, spunte, foto, orari, accessi) e lavori separati `lavoroCassa`, `lavoroFornitori`, `lavoroReport`, ognuno ogni 15 min (`installaLavori` li crea). Un lavoro nuovo pesante = funzione sua con `hubLavoro_`, non dentro `hubOrario`.
+- Solo guardare: `permessi/<nome>.guarda` = vede ma non modifica (Luisa Rota e Stefano Colnago). Ogni regola di scrittura nuova in firestore.rules deve avere `scrive()`.
+- Prima Amo la Pizza; la versione da vendere ad altri locali viene dopo: intanto non scrivere dati del locale nelle sezioni, metterli in `locale.js`.
+
+- Rifiuti (calendario comune 2027, senza pannolini e assorbenti per scelta di Andrea): `rifiutiDel(g)`, copia uguale in `hub/js/oggi.js` e `script/Sync.gs`. Notifica alle 17:30 della sera prima a rider di turno la sera + tutti i responsabili;
   mansione automatica fissata in alto 17:30–18:30 (spunta `mid: 'rifiuti'`). Vale SOLO per il 2027: a dicembre serve il calendario nuovo.
 
 ## Database unico 2027

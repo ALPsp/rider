@@ -494,6 +494,7 @@ function installaHub3() {
   ScriptApp.newTrigger('hubOrario').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('hubPromemoria').timeBased().everyMinutes(1).create();
   hubOrario();
+  installaLavori();
   console.log('ALP HUB – Dipendenti pronto ✓ ' + ss.getUrl());
 }
 /** Toglie da Firebase i vecchi turni a 21 giorni (staffTurni), non più usati. */
@@ -575,12 +576,32 @@ function hubOrario() {
     hubRevoca_();
     try { hubStaffPermessi_(); } catch (e) { console.log('Permessi: ' + e); }
     pr.setProperty('hub_t', String(ora));
-    try { hubCassa_(); } catch (e) { console.log('Cassa: ' + e); }
-    try { reportLunedi_(); } catch (e) { console.log('Report lunedì: ' + (e && e.stack || e)); }
-    try { hubScorte_(); } catch (e) { console.log('Scorte ordini: ' + e); }
-    try { prezziFatture_(); } catch (e) { console.log('Prezzi fatture: ' + (e && e.stack || e)); }
   } catch (e) { console.log('Hub: ' + (e && e.stack || e)); }
   finally { lock.releaseLock(); }
+}
+/* ---------- lavori separati: ognuno ha il suo timer, se uno si blocca gli altri vanno avanti ---------- */
+function lavoroCassa() { hubLavoro_('cassa', hubCassa_); }
+function lavoroFornitori() { hubLavoro_('scorte', hubScorte_); hubLavoro_('prezzi', prezziFatture_); }
+function lavoroReport() { hubLavoro_('report', reportLunedi_); }
+/** Esegue un lavoro; salta se lo stesso è ancora in corso. L'ultimo esito resta nella proprietà "lavoro_<nome>". */
+function hubLavoro_(nome, f) {
+  const c = CacheService.getScriptCache(), pr = PropertiesService.getScriptProperties(), k = 'lav_' + nome, t0 = Date.now();
+  if (c.get(k)) return;
+  c.put(k, '1', 360);
+  let esito = 'ok';
+  try { f(); } catch (e) { esito = 'ERRORE ' + String(e && e.stack || e).slice(0, 300); console.log(nome + ': ' + esito); }
+  c.remove(k);
+  pr.setProperty('lavoro_' + nome, new Date().toISOString() + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + esito);
+}
+/** Da eseguire una volta dall'editor: crea i timer dei lavori separati (rilanciabile, non crea doppioni). */
+function installaLavori() {
+  const l = ['lavoroCassa', 'lavoroFornitori', 'lavoroReport'];
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (l.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  l.forEach(function (n) { ScriptApp.newTrigger(n).timeBased().everyMinutes(15).create(); });
+  lavoroCassa(); lavoroFornitori(); lavoroReport();
+  const pr = PropertiesService.getScriptProperties().getProperties();
+  Object.keys(pr).filter(function (k) { return /^lavoro_/.test(k); }).forEach(function (k) { console.log(k + ' ' + pr[k]); });
+  console.log('timer: ' + ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).join(', '));
 }
 function hubCopiaOrari_() {
   const orari = hubLista_('staffOrari'), ecc = hubLista_('staffEccezioni'), c = CacheService.getScriptCache();

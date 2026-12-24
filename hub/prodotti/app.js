@@ -32,7 +32,8 @@ function proposta(p) { if (p.c0 === null) return null; const d = calcola(p).c - 
 const usato = n => D.prod.filter(p => p.r.some(r => r[0] === n));
 
 /* ---------- salvataggi: tutto insieme o niente ---------- */
-async function invia(ops, ok) { let ferma; const attesa = new Promise(r => { ferma = setTimeout(() => r('rete'), 6000); }); try { const r = await Promise.race([FB.insieme(ops), attesa]); clearTimeout(ferma); avviso(r === 'rete' ? 'Rete lenta: salvo appena torna la connessione' : ok, 3600); return true; } catch (e) { clearTimeout(ferma); avviso(e.code === 'permission-denied' ? 'Non salvato: rientra nell\'hub con il tuo PIN' : 'Non salvato: ' + (e.message || 'riprova'), 5000); return false; } }
+let guarda = false;
+async function invia(ops, ok) { if (guarda) { avviso('Puoi solo guardare, non modificare'); return false; } let ferma; const attesa = new Promise(r => { ferma = setTimeout(() => r('rete'), 6000); }); try { const r = await Promise.race([FB.insieme(ops), attesa]); clearTimeout(ferma); avviso(r === 'rete' ? 'Rete lenta: salvo appena torna la connessione' : ok, 3600); return true; } catch (e) { clearTimeout(ferma); avviso(e.code === 'permission-denied' ? 'Non salvato: rientra nell\'hub con il tuo PIN' : 'Non salvato: ' + (e.message || 'riprova'), 5000); return false; } }
 const base = p => p.nuovo ? { nome:p.n, categoria:p.cat, prezzo:p.p, attivo:p.on } : {};
 const opIng = (n, i) => ['merge', 'ricette/_INGREDIENTI', { ingredienti:{ [n]:pul({ ...i }) } }];
 const chiave = n => INGB[n]?.key, POM = n => n === 'POMODORO PELATI', MOZ = n => n === 'FIOR DI LATTE' || n.startsWith('MOZZARELLA');
@@ -100,7 +101,7 @@ addEventListener('beforeunload', e => { if (cambiata()) e.preventDefault(); });
   const m = l => Object.fromEntries(l.map(({ id, ...x }) => [id, x])), F = await FB.avvia(); let stopP = null;
   const via = () => { stato = 'no'; E = null; D.prod = []; D.ing = {}; disegna(); }, apri = d => { io = d.nome || ''; if (dentro) return; dentro = true; stato = 'carico';
     FB.lista('prodotti', null, l => { DB.prod = m(l); unisci(); }); FB.lista('ricette', null, l => { DB.ric = m(l); unisci(); }); FB.doc('foodCost/_INGREDIENTI', x => { DB.vecchi = x; unisci(); }); };
-  FB.doc('staffAccessi/' + uid, d => { if (stopP) { stopP(); stopP = null; } if (!d || !d.nome) return via(); if (String(d.rr || d.r || '').split(',').includes('titolare')) return apri(d);
+  FB.doc('staffAccessi/' + uid, d => { if (stopP) { stopP(); stopP = null; } if (!d || !d.nome) return via(); if (String(d.rr || d.r || '').split(',').includes('titolare')) { stopP = F.fs.onSnapshot(F.fs.doc(F.db, 'permessi', d.nome), s => { guarda = !!(s.exists() && s.data().guarda); }, () => {}); return apri(d); }
     stopP = F.fs.onSnapshot(F.fs.doc(F.db, 'permessi', d.nome), s => { if (s.exists() && s.data().prod === true) return dentro && stato === 'no' ? location.reload() : apri(d); via(); }, via); }); })();
 window.__p = { calcola, proposta, D, DB, get E() { return E; }, get stato() { return stato; } };
 }
