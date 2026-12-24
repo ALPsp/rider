@@ -62,3 +62,6 @@ label{font-size:13px;font-weight:700;color:var(--muted);display:flex;flex-direct
 .pmB[aria-checked=true]{background:var(--lime);border-color:var(--lime)}.pmB[aria-checked=true] small{color:#3c3f00}
 /* solo guardare: via i comandi che modificano */
 body.guarda :is(#oSalva,#eSalva,#eRiga,#mNuova,#mForm,#apL button,[data-rt],#rForm),body.guarda .card:has(#bTesto){display:none!important}
+.testa{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;-webkit-tap-highlight-color:transparent}.testa h2{flex:1;min-width:0}.testa::after{content:"";flex:none;width:9px;height:9px;border:solid var(--rosso);border-width:0 2.5px 2.5px 0;transform:rotate(225deg) translate(-2px,-2px);margin:0 6px 0 4px;transition:transform .2s}
+.chiusa>.testa::after{transform:rotate(45deg) translate(-2px,-2px)}.piega.chiusa>:not(.testa){display:none!important}.testa:focus-visible{outline:3px solid var(--rosso);outline-offset:4px;border-radius:12px}
+@media (prefers-reduced-motion:reduce){.testa::after{transition:none}}

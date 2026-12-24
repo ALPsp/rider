@@ -44,8 +44,8 @@ function renderNrMese(gg) {
   Object.keys(doc.fatture || {}).forEach(n => { if (!per[n] && doc.fatture[n]) per[n] = []; });
   const nomi = Object.keys(per).sort(), tot = n => per[n].length ? c2(per[n].reduce((a, x) => a + x.e, 0)) : ((doc.fatture || {})[n] || {}).tot || 0;
   const MM = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-  $('#cxClienti').innerHTML = `<span class="lab">FATTURE DI FINE MESE · NON RISCOSSI PER CLIENTE</span>
-    <div class="chips">${mesi.slice(0, 4).map(m => `<label data-nrm="${m}" style="cursor:pointer;${m === nrMese ? 'background:var(--ink);color:#fff' : ''}">${MM[Number(m.slice(5)) - 1]}</label>`).join('')}</div>
+  $('#cxNrN').textContent = eur(c2(nomi.reduce((a, n) => a + tot(n), 0) + senza)); $('#cxNrN').style.color = senza ? 'var(--rosso)' : '';
+  $('#cxClienti').innerHTML = `<div class="chips">${mesi.slice(0, 4).map(m => `<label data-nrm="${m}" style="cursor:pointer;${m === nrMese ? 'background:var(--ink);color:#fff' : ''}">${MM[Number(m.slice(5)) - 1]}</label>`).join('')}</div>
     ${nomi.map(n => { const f = ((doc.fatture || {})[n] || {}).e, t = tot(n), df = f == null ? null : c2(f - t);
       return `<div style="border-bottom:1px solid #f0ebe3;padding:6px 0"><details><summary style="display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px;cursor:pointer"><span><b>${esc(n)}</b><br><span class="s12 mut">${per[n].length ? per[n].length + (per[n].length === 1 ? ' scontrino' : ' scontrini') + ' · vedi storico' : 'solo totale salvato'}</span></span><b>${eur(t)}</b></summary>${per[n].sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div data-cx="${x.d}" class="s13" style="display:flex;justify-content:space-between;padding:8px 0 8px 12px;cursor:pointer"><span class="mut">${esc(dataIt(x.d))}</span><span>${eur(x.e)}</span></div>`).join('')}</details>
       ${aperta ? `<div class="row" style="gap:8px;align-items:flex-end;padding-bottom:6px"><label style="flex:1">Fattura di fine mese (IVA compresa)<input data-nrf="${esc(n)}" data-tot="${t}" inputmode="decimal" placeholder="0,00" value="${f == null ? '' : f.toFixed(2).replace('.', ',')}"></label></div>${df == null ? '' : `<div class="s13 b8" style="padding-bottom:6px;color:${Math.abs(df) < 0.005 ? '#4a4d00' : 'var(--rosso)'}">${Math.abs(df) < 0.005 ? '✓ La fattura torna' : df < 0 ? 'La fattura è ' + eur(-df) + ' in meno degli scontrini' : 'La fattura è ' + eur(df) + ' in più degli scontrini'}</div>`}` : ''}</div>`; }).join('') || '<span class="s13 mut">Nessun non riscosso assegnato in questo mese.</span>'}
@@ -99,10 +99,16 @@ function renderCassa() {
   // settimana: da venerdì (versamento) a oggi
   const v = new Date(); while (v.getDay() !== 5) v.setDate(v.getDate() - 1); const da = ymd(v), prossimo = new Date(v); prossimo.setDate(prossimo.getDate() + 7);
   const sett = gg.filter(x => x.data >= da).map(x => giornoCassa(x.data)), att = sett.reduce((a, x) => a + (x.contantiAttesi || 0), 0), con = sett.reduce((a, x) => a + (x.contati || 0), 0), manc = sett.filter(x => x.contati == null).length;
-  $('#cxSett').innerHTML = `<span class="lab">DA VERSARE ${esc(dataIt(ymd(prossimo)).toUpperCase())} · DA ${esc(dataIt(da).toUpperCase())}</span>
+  $('#cxSettN').textContent = eur(con || att) + ' · ' + dataIt(ymd(prossimo));
+  $('#cxSett').innerHTML = `<span class="s12 mut" style="display:block;margin-bottom:8px">Da ${esc(dataIt(da))}, si versa ${esc(dataIt(ymd(prossimo)))}</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${m('Contanti attesi', att)}${m('Contati', con)}</div>
     <div class="li" style="border:0"><span>Differenza</span>${manc ? `<span class="s12 mut">manca il conteggio di ${manc} giorn${manc === 1 ? 'o' : 'i'}</span>` : tagDiff(Math.round((con - att) * 100) / 100)}</div>`;
   renderNrMese(gg);
+  // fondi fissi: importi in Firebase (cassa/_fondi), mai scritti nel codice perché le pagine sono pubbliche
+  const fo = ((cassaConte._fondi || {}).voci || []), tf = c2(fo.reduce((a, x) => a + x.e, 0));
+  $('#cxFondiN').textContent = fo.length ? eur(tf) : '';
+  $('#cxFondi').innerHTML = fo.length ? fo.map(x => `<div class="li"><span>${esc(x.n)}</span><b>${eur(x.e)}</b></div>`).join('') + `<div class="li" style="border:0"><span class="b8">Totale fondi</span><b>${eur(tf)}</b></div><span class="s12 mut">${esc(cassaConte._fondi.nota || '')}</span>` : '<span class="s13 mut">Importi non ancora caricati.</span>';
+  $('#cxUltN').textContent = Math.min(gg.length, 14) + ' giorni';
   $('#cxLista').innerHTML = gg.slice(0, 14).map(x => { const y = giornoCassa(x.data), d = y.contati != null && y.contantiAttesi != null ? Math.round((y.contati - y.contantiAttesi) * 100) / 100 : null; return `<div class="li" data-cx="${x.data}" style="cursor:pointer"><span style="width:72px" class="b8 s13">${esc(dataIt(x.data))}</span><span style="flex:1" class="s13">${eur(y.incasso)}</span>${tagDiff(d)}</div>`; }).join('');
   $('#cxFonte').textContent = 'Fonte: Foglio "CHIUSURA 2027" (si aggiorna ogni 15 minuti; i giorni del 2026 vengono dal vecchio foglio, solo in lettura). Verde = entro ' + SOGLIA + ' €.';
 }

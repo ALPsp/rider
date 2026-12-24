@@ -88,7 +88,9 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - "MODULO CHIUSURA 2026" (`1jixC70tpDJeHIGjWG7esV96lgsxWVBB7Ss4kqqbre8E`) è archivio: SOLO LETTURA, non scriverci mai.
 - Non riscossi: da Z-Menù (colonna I del Foglio), tolti dai contanti attesi. Cliente: `cassa/<data>.nr` = [{c, e}]; se manca si leggono le note "NR Cliente 10,60 €" (colonna U → `nrNote`).
   Elenco clienti: scheda "Clienti a fattura" + `cassa/_clienti`. Fatture di fine mese: `cassa/fatture-<aaaa-mm>`. Mai i nomi dei clienti nel repo (è pubblico).
-- Fondi fissi: busta rider 500, cassaforte 500 (solo Andrea), cassettone 560; rider 80,05 € a testa, restituiti.
+- Fondi fissi: importi SOLO in Firebase `cassa/_fondi` ({voci:[{n,e}], nota}), mai nel codice o in questo file (repo pubblico).
+- Riquadri di Chiusure e Gestione: classe `piega` + `data-piega`, testata `.testa` (si aprono e chiudono, il telefono ricorda). I riquadri nuovi vanno fatti così.
+- Parole di Andrea: "patty" o "pezzi di carne", mai "polpette"; la pagina Cassa si chiama "Chiusure".
 
 ## App clienti (`clienti/`) — VERSIONE DI PROVA, gli ordini non partono
 - `menu.js` + `dati.js` = menù di partenza, allergeni, calorie; `app.js` = tutto il resto. Sul sito legge in diretta la raccolta `prodotti`

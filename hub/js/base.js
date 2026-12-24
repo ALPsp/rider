@@ -64,12 +64,20 @@ function tic(forte) {
   try {
     if (navigator.vibrate) navigator.vibrate(forte ? 25 : 8);
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
-    o.type = 'square'; o.frequency.value = forte ? 1400 : 2200; g.gain.setValueAtTime(forte ? 0.08 : 0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.05);
+    // suono morbido: una goccia leggera al tocco, due note dolci quando qualcosa è fatto
+    const nota = (da, a, quando, dura, vol) => { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + quando; o.type = 'sine'; o.frequency.setValueAtTime(da, t); o.frequency.exponentialRampToValueAtTime(a, t + dura);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dura); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dura + 0.02); };
+    if (forte) { nota(523, 523, 0, 0.12, 0.07); nota(784, 784, 0.08, 0.2, 0.06); } else nota(420, 260, 0, 0.055, 0.05);
   } catch (e) {}
 }
-document.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.task,.day,[data-go],[data-gr]') && !e.target.closest('#tb')) tic(false); }, { passive: true });
+document.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.testa,.task,.day,[data-go],[data-gr]') && !e.target.closest('#tb')) tic(false); }, { passive: true });
+
+/* ---------- RIQUADRI CHE SI APRONO E CHIUDONO: ogni .piega con un nome in data-piega; si tocca la testata, il telefono ricorda com'erano ---------- */
+const pieghe = (() => { try { return JSON.parse(localStorage.getItem('hub_pieghe')) || {}; } catch (e) { return {}; } })();
+function piega(c, aperta) { c.classList.toggle('chiusa', !aperta); const t = c.querySelector('.testa'); t.setAttribute('aria-expanded', aperta); }
+$$('.piega').forEach(c => { const t = c.querySelector('.testa'), n = c.dataset.piega; t.tabIndex = 0; t.setAttribute('role', 'button'); piega(c, typeof pieghe[n] === 'boolean' ? pieghe[n] : c.dataset.aperta === '1');
+  const gira = () => { const a = c.classList.contains('chiusa'); piega(c, a); pieghe[n] = a; try { localStorage.setItem('hub_pieghe', JSON.stringify(pieghe)); } catch (e) {} };
+  t.addEventListener('click', e => { if (!e.target.closest('button,a,input,select')) gira(); }); t.addEventListener('keydown', e => { if (e.target === t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gira(); } }); });
 
 /* ---------- AVVIO ---------- */
 async function avvio() {

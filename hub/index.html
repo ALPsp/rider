@@ -132,34 +132,34 @@
   <!-- GESTIONE (titolari e responsabili) -->
   <section class="view" id="v-gestione">
     <button class="card hide" id="permBtn" data-go="permessi" style="flex-direction:row;align-items:center;gap:12px;border:none;text-align:left;width:100%"><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:800">Permessi app</span><span class="s12 mut">scegli chi vede cosa</span></span><span class="s13 b8" style="color:var(--rosso)">Apri</span></button>
-    <div class="card"><div class="row sp"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
-    <div class="card"><div class="row sp"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
+    <div class="card piega" data-piega="servizio" data-aperta="1"><div class="testa"><h2>In servizio adesso</h2><span class="b8 mut s13" id="presN"></span></div><div id="presenze"></div></div>
+    <div class="card piega" data-piega="approva" data-aperta="1"><div class="testa"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <details class="card titolare-only" id="repC"><summary class="row sp" style="cursor:pointer;list-style:none"><h2>📊 Report della settimana</h2><span class="s12 mut" id="repN">ogni lunedì alle 7</span></summary><div id="repH" style="overflow-x:auto;font-size:14px"></div></details>
-    <div class="card titolare-only"><div class="row sp"><h2>💸 Prezzi fornitori</h2><span class="b8 s13" id="przN" style="color:var(--rosso)"></span></div><span class="s12 mut">Da fatture e bolle · confronto con l'ultimo prezzo</span><div id="przL"></div></div>
-    <div class="card titolare-only"><div class="row sp"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
-    <div class="card titolare-only"><div class="row sp"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
-    <div class="card"><div class="row sp"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
-    <div class="card titolare-only">
-      <div class="row sp"><h2>Verifica presenze</h2><span class="b8 mut s13" id="vN"></span></div>
+    <div class="card titolare-only piega" data-piega="prezzi"><div class="testa"><h2>💸 Prezzi fornitori</h2><span class="b8 s13" id="przN" style="color:var(--rosso)"></span></div><span class="s12 mut">Da fatture e bolle · confronto con l'ultimo prezzo</span><div id="przL"></div></div>
+    <div class="card titolare-only piega" data-piega="arrivi"><div class="testa"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
+    <div class="card titolare-only piega" data-piega="diretta"><div class="testa"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
+    <div class="card piega" data-piega="nonfatte"><div class="testa"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
+    <div class="card titolare-only piega" data-piega="verifica">
+      <div class="testa"><h2>Verifica presenze</h2><span class="b8 mut s13" id="vN"></span></div>
       <div class="row"><label style="flex:1">Mese<input type="month" id="vMese"></label><button class="btn k" id="vExport" style="align-self:flex-end">Export paghe</button></div>
       <div id="vLista"></div>
     </div>
-    <div class="card titolare-only">
-      <div class="row sp"><h2>Orari settimanali</h2><span class="s12 mut">valgono ogni settimana</span></div>
+    <div class="card titolare-only piega" data-piega="orari">
+      <div class="testa"><h2>Orari settimanali</h2><span class="s12 mut">valgono ogni settimana</span></div>
       <label>Persona<select id="oNome"></select></label>
       <div id="oGiorni" style="display:flex;flex-direction:column;gap:6px"></div>
       <span class="s12 mut">Scrivi gli orari come 17:00-22:00. Due turni nello stesso giorno: 10:30-14:30, 17:00-22:30. Vuoto = riposo.</span>
       <button class="btn" id="oSalva">Salva orari</button>
     </div>
-    <div class="card titolare-only">
-      <div class="row sp"><h2>Eccezioni</h2><span class="s12 mut">feste, chiusure, orari speciali</span></div>
+    <div class="card titolare-only piega" data-piega="eccezioni">
+      <div class="testa"><h2>Eccezioni</h2><span class="s12 mut">feste, chiusure, orari speciali</span></div>
       <div id="eLista"></div>
       <div class="row"><label style="flex:1">Data<input type="date" id="eData"></label><label style="flex:1">Tipo<select id="eTipo"><option value="chiuso">Locale chiuso</option><option value="sost">Orario diverso</option><option value="agg">Turno in più</option><option value="rip">Riposo</option><option value="blocco">Ferie bloccate</option></select></label></div>
       <div class="row" id="eRiga"><label style="flex:1">Persona<select id="ePers"></select></label><label style="flex:1">Orario<input id="eOra" placeholder="18:00-20:00"></label></div>
       <button class="btn" id="eSalva">Aggiungi eccezione</button>
     </div>
-    <div class="card" id="editor">
-      <div class="row sp"><h2>Mansioni</h2><button class="btn" style="height:40px;font-size:14px" id="mNuova">+ Nuova</button></div>
+    <div class="card piega" id="editor" data-piega="mansioni">
+      <div class="testa"><h2>Mansioni</h2><button class="btn" style="height:40px;font-size:14px" id="mNuova">+ Nuova</button></div>
       <form id="mForm" class="hide" style="display:flex;flex-direction:column;gap:10px">
         <input type="hidden" id="fId">
         <label>Cosa fare<input id="fTit" maxlength="80" required placeholder="Es. Vetrina e banco puliti"></label>
@@ -204,13 +204,10 @@
   <section class="view" id="v-cassa">
     <div class="chips" id="cxGiorni"></div>
     <div class="card" id="cxGiorno"></div>
-    <div class="card" id="cxSett"></div>
-    <div class="card" id="cxClienti"></div>
-    <div class="card"><span class="lab">FONDI FISSI · SEMPRE PRESENTI</span>
-      <div class="li"><span>Busta cambio rider</span><b>500,00 €</b></div><div class="li"><span>Cassaforte (moneta, solo Andrea)</span><b>500,00 €</b></div><div class="li"><span>Cassettone</span><b>560,00 €</b></div>
-      <div class="li" style="border:0"><span class="b8">Totale fondi</span><b>1.560,00 €</b></div>
-      <span class="s12 mut">I rider tengono 80,05 € a testa e li restituiscono sempre. Questi soldi non si versano.</span></div>
-    <div class="card"><span class="lab">ULTIMI GIORNI</span><div id="cxLista"></div></div>
+    <div class="card piega" data-piega="sett"><div class="testa"><h2>Da versare</h2><span class="s12 b8 mut" id="cxSettN"></span></div><div id="cxSett"></div></div>
+    <div class="card piega" data-piega="nr"><div class="testa"><h2>Fatture di fine mese</h2><span class="s12 b8 mut" id="cxNrN"></span></div><span class="s12 mut">Non riscossi, cliente per cliente</span><div id="cxClienti"></div></div>
+    <div class="card piega" data-piega="fondi"><div class="testa"><h2>Fondi fissi sempre presenti</h2><span class="s12 b8 mut" id="cxFondiN"></span></div><div id="cxFondi"></div></div>
+    <div class="card piega" data-piega="ultimi"><div class="testa"><h2>Ultimi giorni</h2><span class="s12 b8 mut" id="cxUltN"></span></div><div id="cxLista"></div></div>
     <span class="s12 mut" style="padding:0 6px" id="cxFonte"></span>
   </section>
 
