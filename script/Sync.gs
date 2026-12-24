@@ -1253,23 +1253,40 @@ function prezziLeggiBolla_(base64) {
     const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mod[i] + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': seg.gemini },
       payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
     if (r.getResponseCode() !== 200) { ult = mod[i] + ' ' + r.getResponseCode(); continue; }
-    const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join('');
-    return prezziPulisci_(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).righe);
+    try {
+      const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join('');
+      return prezziPulisci_(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).righe);
+    } catch (e) { ult = mod[i] + ' ' + e; }
   }
   throw new Error('lettura non riuscita (' + ult + ')');
 }
+/** Prezzo netto di ogni riga. Lo sconto scritto può essere un codice (Silvagel "08" = 3%+2%): se i conti non tornano vale quello ricavato dagli importi, purché sia uguale su almeno 2 righe. */
 function prezziPulisci_(righe) {
   const n = function (x) { if (typeof x === 'string') x = x.replace(',', '.'); return x === null || x === undefined || x === '' || isNaN(Number(x)) ? null : Number(x); }, visti = {};
-  return (righe || []).filter(function (x) { return x && x.desc && !/\bCONAI\b/i.test(x.desc); }).map(function (x) {
-    const q = n(x.q), p = n(x.prezzo), im = n(x.importo), sc = Math.min(Math.max(n(x.sconto) || 0, 0), 100), um = prezziUm_(x.um);
-    const cod = String(x.cod || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'D' + String(x.desc).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 28);
-    const netto = p === null ? null : Math.round(p * (1 - sc / 100) * 10000) / 10000, sic = netto !== null && q !== null && im !== null && im > 0 && Math.abs(q * netto - im) <= Math.max(0.03, im * 0.006);
-    return { codice: cod + '_' + um, nome: String(x.desc).trim().slice(0, 60), um: um, q: q, prezzoLordo: p, sconto: sc ? sc + '%' : '', netto: netto, sicuro: sic };
+  const l = (righe || []).filter(function (x) { return x && x.desc && !/\bCONAI\b/i.test(x.desc); }).map(function (x) {
+    const o = { q: n(x.q), p: n(x.prezzo), im: n(x.importo), sc: Math.min(Math.max(n(x.sconto) || 0, 0), 100), um: prezziUm_(x.um), nome: String(x.desc).trim().slice(0, 60) };
+    o.cod = String(x.cod || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'D' + o.nome.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 28);
+    o.ric = o.q > 0 && o.p > 0 && o.im > 0 ? 1 - o.im / (o.q * o.p) : null; return o;
+  });
+  const torna = function (o, k) { return o.ric !== null && Math.abs(o.q * o.p * k - o.im) <= Math.max(0.03, o.im * 0.006); };
+  return l.map(function (o) {
+    let k = 1 - o.sc / 100, sic = torna(o, k);
+    if (!sic && torna(o, 1)) { k = 1; sic = true; }
+    if (!sic && o.ric > 0 && o.ric < 0.5 && l.filter(function (z) { return z.ric !== null && Math.abs(z.ric - o.ric) < 0.004; }).length >= 2) { k = 1 - o.ric; sic = true; }
+    const sc = Math.round((1 - k) * 1000) / 10;
+    return { codice: o.cod + '_' + o.um, nome: o.nome, um: o.um, q: o.q, prezzoLordo: o.p, sconto: sc ? sc + '%' : '', netto: o.p === null ? null : Math.round(o.p * k * 1000) / 1000, sicuro: sic };
   }).filter(function (r) { if (r.netto === null || r.netto <= 0 || visti[r.codice]) return false; return visti[r.codice] = true; });
+}
+/** Codice letto con 1-2 caratteri sbagliati (PRT000505 / PR7000505): stesso articolo se è lungo almeno 7, la descrizione inizia uguale e l'unità è la stessa. */
+function prezziSimile_(r, voci) {
+  const D = function (t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }, c = r.codice.replace(/_[^_]*$/, ''); if (c.length < 7) return null;
+  const dist = function (a, b) { let p = Array.from({ length: b.length + 1 }, function (_, i) { return i; }); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
+  return Object.keys(voci).filter(function (k) { return k.split('_').pop() === r.um && D(voci[k].nome) === D(r.nome) && dist(c, k.replace(/_[^_]*$/, '')) <= 2; })[0] || null;
 }
 /** Confronta le righe col riferimento. Un prezzo mai visto diventa il riferimento solo se i conti della riga tornano. */
 function prezziConfronta_(righe, voci, listino, data) {
   return righe.map(function (r) {
+    if (!voci[r.codice] && !listino[r.codice]) r.codice = prezziSimile_(r, voci) || r.codice;
     const v = voci[r.codice], prima = v ? v.p : listino[r.codice];
     if (!prima) { if (r.sicuro) voci[r.codice] = { p: r.netto, nome: r.nome, data: data }; return Object.assign(r, { stato: r.sicuro ? 'nuovo' : 'non letto' }); }
     const diff = Math.round((r.netto - prima) / prima * 1000) / 10;
