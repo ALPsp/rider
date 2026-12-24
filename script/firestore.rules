@@ -36,7 +36,7 @@ service cloud.firestore {
     match /hub/{doc} { allow read: if hub(); }
 
     match /config/{d} { allow read: if dentro(); }
-    match /segreti/{d} { allow read: if dentro() || puo('arr', haRuolo('responsabile')); allow write: if hub(); }   // arr: l'hub usa la lettura foto (arrivo merce)
+    match /segreti/{d} { allow read: if dentro() || (d == 'app' && puo('arr', haRuolo('responsabile'))); allow write: if hub(); }   // arr: l'hub usa la lettura foto (arrivo merce)
 
     match /consegne/{id} {
       allow read: if hub() || (rider() && (resource.data.rider == io() || scambioPerMe(id)));
