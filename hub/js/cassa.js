@@ -79,7 +79,8 @@ function renderCassa() {
   if (!puo('cassa')) return;
   const gg = ((cassaRep || {}).giorni || []).filter(g => g.incasso).sort((a, b) => b.data.localeCompare(a.data));
   const ieri = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
-  if (gg.length) { const g0 = giornoCassa(gg[0].data); $('#cassaSub').textContent = 'ultimo: ' + dataIt(g0.data) + ' · ' + (g0.contati != null ? 'contati ' + eur(g0.contati) : 'mancano i contanti contati'); }
+  if (gg.length) { const g0 = giornoCassa((gg.find(g => g.incasso) || gg[0]).data);   // oggi non è ancora chiuso: vale l'ultimo giorno con l'incasso
+    $('#cassaSub').textContent = 'ultimo: ' + dataIt(g0.data) + ' · ' + (g0.contati != null ? 'contati ' + eur(g0.contati) : 'mancano i contanti contati'); }
   if (!$('#v-cassa').classList.contains('on')) return;
   if (!gg.length) { $('#cxGiorno').innerHTML = '<span class="s13 mut">Dati in arrivo dal Foglio (ogni 15 minuti).</span>'; return; }
   if (!cxSel || !gg.find(g => g.data === cxSel)) cxSel = (gg.find(g => g.data === ieri) || gg[0]).data;
