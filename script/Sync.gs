@@ -581,7 +581,7 @@ function hubOrario() {
 }
 /* ---------- lavori separati: ognuno ha il suo timer, se uno si blocca gli altri vanno avanti ---------- */
 function lavoroCassa() { hubLavoro_('cassa', hubCassa_); }
-function lavoroFornitori() { hubLavoro_('scorte', hubScorte_); hubLavoro_('prezzi', prezziFatture_); }
+function lavoroFornitori() { hubLavoro_('scorte', hubScorte_); hubLavoro_('prezzi', prezziFatture_); hubLavoro_('bolle', prezziBolle_); }
 function lavoroReport() { hubLavoro_('report', reportLunedi_); }
 /** Esegue un lavoro; salta se lo stesso è ancora in corso. L'ultimo esito resta nella proprietà "lavoro_<nome>". */
 function hubLavoro_(nome, f) {
@@ -1184,12 +1184,14 @@ function prezziFatture_() {
   // 1) decisioni prese nell'hub
   const dec = hubLista_('fatture');
   Object.keys(dec).forEach(function (id) {
+    if (dec[id].bolla) return;                      // quelle delle bolle le segue prezziBolle_
     const f = dec[id], d = f.decisioni || {}; let cambiato = false;
     (f.righe || []).forEach(function (r) {
       if (d[r.codice] !== 'accetta' || r.applicato) return;
       const l = listino[r.codice]; if (l) { lau.getRange(l.riga, 9).setValue(r.netto); l.prezzo = r.netto; }
       const fc = ss.getSheetByName('FC INGREDIENTI'), fv = fc.getDataRange().getValues();
       if (r.listinoPrima) for (let i = 1; i < fv.length; i++) if (String(fv[i][2]).trim() === r.codice && typeof fv[i][3] === 'number') fc.getRange(i + 1, 4).setValue(Math.round(fv[i][3] * r.netto / r.listinoPrima * 1000) / 1000);   // costo €/kg o €/pz in proporzione
+      r.food = prezziFoodCost_(ss, r.codice, 'Laura Catering', r.netto, r.listinoPrima, 'fattura Laura Catering ' + f.data);
       r.applicato = true; cambiato = true;
     });
     if (cambiato) db27Commit_([['fatture/' + id, f]]);
@@ -1216,6 +1218,106 @@ function prezziFatture_() {
     fatte.push(id);
   }
   pr.setProperty('fatt_lette', JSON.stringify(fatte.slice(-300)));
+}
+/** Prezzo accettato → costo degli ingredienti in Prodotti (ricette/_INGREDIENTI), in proporzione. Codice e fornitore dalla scheda FC INGREDIENTI. Ritorna i nomi aggiornati. */
+function prezziFoodCost_(ss, codice, fornitore, netto, prima, fonte) {
+  if (!prima || !netto) return [];
+  const N = function (c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, F = function (t) { return String(t || '').toLowerCase().split(' ')[0]; };
+  const righe = ss.getSheetByName('FC INGREDIENTI').getDataRange().getValues().slice(1).filter(function (r) { return r[0] && N(r[2]) && N(r[2]) === N(codice) && F(r[1]) === F(fornitore); });
+  if (!righe.length) return [];
+  const ora = (hubLista_('ricette')._INGREDIENTI || {}).ingredienti || {}, base = 'projects/' + FB_PROGETTO + '/databases/(default)/documents/ricette/_INGREDIENTI', nomi = [], ing = {}, campi = [];
+  righe.forEach(function (r) {
+    const n = String(r[0]), c = ora[n] && typeof ora[n].c === 'number' ? ora[n].c : typeof r[3] === 'number' ? r[3] : null; if (c === null || ing[n]) return;
+    ing[n] = { c: Math.round(c * netto / prima * 1000) / 1000, da: fonte, st: '' }; nomi.push(n);
+    ['c', 'da', 'st'].forEach(function (k) { campi.push('ingredienti.`' + n.replace(/\\/g, '\\\\').replace(/`/g, '\\`') + '`.' + k); });
+  });
+  if (!nomi.length) return [];
+  const x = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents:commit', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ writes: [{ update: { name: base, fields: { ingredienti: fbEnc_(ing) } }, updateMask: { fieldPaths: campi } }] }) });
+  if (x.getResponseCode() >= 300) { console.log('Food cost: ' + x.getContentText().slice(0, 300)); return []; }
+  return nomi;
+}
+
+/* ---------- PREZZI DALLE BOLLE: Santoriello, Silvagel, Cartorobica, Vismara, Metro… (Laura no: ha le fatture) ----------
+   Quando un arrivo merce ha la foto della bolla, qui si leggono i prezzi (mai sul telefono dei dipendenti) e si confrontano con l'ultimo prezzo accettato.
+   Riferimento: prezzi/_BOLLE-<fornitore> = { voci: { "CODICE_UM": { p, nome, data, ign } } }; se manca vale il listino del Foglio (colonne G codice, I prezzo, J per). Esito: fatture/bolla-<id>. */
+function prezziUm_(u) { u = String(u || '').toUpperCase().replace(/[^A-Z]/g, ''); return /^(KG|CHIL)/.test(u) ? 'KG' : /^(CT|C|CRT|CS|CART.*|COLL.*)$/.test(u) ? 'CARTONE' : /^(NR?|PZ|PEZZ.*)$/.test(u) ? 'PZ' : u || 'X'; }
+/** Legge righe e prezzi dalla foto. sicuro = quantità × prezzo − sconto torna con l'importo scritto. */
+function prezziLeggiBolla_(base64) {
+  const seg = hubLista_('segreti').app || {}; if (!seg.gemini) throw new Error('manca la chiave per leggere le foto');
+  const prompt = 'Foto di una bolla o fattura accompagnatoria di un fornitore di una pizzeria. Leggi le righe di merce. Rispondi solo JSON: {"righe":[{"cod":"codice articolo o vuoto","desc":"descrizione","um":"unità scritta","q":quantità,"prezzo":prezzo unitario scritto o null,"sconto":sconto percentuale totale o 0,"importo":importo della riga o null}]}. ' +
+    'Copia i numeri esattamente come sono scritti, senza calcolarli e senza inventarli: se un prezzo non c\'è o non si legge metti null. Usa il punto per i decimali. Ignora trasporto, CONAI, cauzioni, totali e IVA.';
+  let ult = '';
+  const mod = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
+  for (let i = 0; i < mod.length; i++) {
+    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mod[i] + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': seg.gemini },
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
+    if (r.getResponseCode() !== 200) { ult = mod[i] + ' ' + r.getResponseCode(); continue; }
+    const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join('');
+    return prezziPulisci_(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).righe);
+  }
+  throw new Error('lettura non riuscita (' + ult + ')');
+}
+function prezziPulisci_(righe) {
+  const n = function (x) { if (typeof x === 'string') x = x.replace(',', '.'); return x === null || x === undefined || x === '' || isNaN(Number(x)) ? null : Number(x); }, visti = {};
+  return (righe || []).filter(function (x) { return x && x.desc && !/\bCONAI\b/i.test(x.desc); }).map(function (x) {
+    const q = n(x.q), p = n(x.prezzo), im = n(x.importo), sc = Math.min(Math.max(n(x.sconto) || 0, 0), 100), um = prezziUm_(x.um);
+    const cod = String(x.cod || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'D' + String(x.desc).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 28);
+    const netto = p === null ? null : Math.round(p * (1 - sc / 100) * 10000) / 10000, sic = netto !== null && q !== null && im !== null && im > 0 && Math.abs(q * netto - im) <= Math.max(0.03, im * 0.006);
+    return { codice: cod + '_' + um, nome: String(x.desc).trim().slice(0, 60), um: um, q: q, prezzoLordo: p, sconto: sc ? sc + '%' : '', netto: netto, sicuro: sic };
+  }).filter(function (r) { if (r.netto === null || r.netto <= 0 || visti[r.codice]) return false; return visti[r.codice] = true; });
+}
+/** Confronta le righe col riferimento. Un prezzo mai visto diventa il riferimento solo se i conti della riga tornano. */
+function prezziConfronta_(righe, voci, listino, data) {
+  return righe.map(function (r) {
+    const v = voci[r.codice], prima = v ? v.p : listino[r.codice];
+    if (!prima) { if (r.sicuro) voci[r.codice] = { p: r.netto, nome: r.nome, data: data }; return Object.assign(r, { stato: r.sicuro ? 'nuovo' : 'non letto' }); }
+    const diff = Math.round((r.netto - prima) / prima * 1000) / 10;
+    let st = Math.abs(diff) < PREZZI_SOGLIA ? 'ok' : !r.sicuro || Math.abs(diff) > 20 ? 'da verificare' : diff > 0 ? 'aumento' : 'calo';
+    if (st !== 'ok' && v && v.ign && Math.abs(r.netto - v.ign) / v.ign * 100 < PREZZI_SOGLIA) st = 'ignorato';
+    return Object.assign(r, { listinoPrima: prima, diff: diff, stato: st });
+  });
+}
+function prezziListino_(ss, forn) {
+  const tab = Object.keys(DB27_FORNITORI).filter(function (t) { return DB27_FORNITORI[t][0] === forn; })[0], sh = tab && ss.getSheetByName(tab), out = { sh: sh, prezzi: {}, righe: {} }; if (!sh) return out;
+  sh.getDataRange().getValues().forEach(function (x, i) { const c = String(x[6] || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!i || !c || typeof x[8] !== 'number') return; const k = c + '_' + prezziUm_(x[9]); out.prezzi[k] = x[8]; out.righe[k] = i + 1; });
+  return out;
+}
+function prezziBolle_() {
+  const ss = SpreadsheetApp.openById(DB27_FOGLIO), pr = PropertiesService.getScriptProperties(), rif = hubLista_('prezzi'), chiave = function (f) { return '_BOLLE-' + f; };
+  const voci = function (f) { const k = chiave(f); rif[k] = rif[k] || {}; rif[k].voci = rif[k].voci || {}; return rif[k].voci; };
+  // 1) decisioni prese nell'hub
+  const fat = hubLista_('fatture');
+  Object.keys(fat).forEach(function (id) {
+    const f = fat[id], d = f.decisioni || {}; if (!f.bolla) return; let cambiato = false;
+    (f.righe || []).forEach(function (r) {
+      if (!d[r.codice] || r.applicato) return;
+      const v = voci(f.fornitore), nf = (DB27_FORNITORI[Object.keys(DB27_FORNITORI).filter(function (t) { return DB27_FORNITORI[t][0] === f.fornitore; })[0]] || [])[1] || f.fornitore;
+      if (d[r.codice] === 'accetta') {
+        const l = prezziListino_(ss, f.fornitore); if (l.righe[r.codice]) l.sh.getRange(l.righe[r.codice], 9).setValue(r.netto);
+        v[r.codice] = { p: r.netto, nome: r.nome, data: f.data };
+        r.food = prezziFoodCost_(ss, r.codice.replace(/_[^_]*$/, ''), nf, r.netto, r.listinoPrima, 'bolla ' + nf + ' ' + f.data);
+      } else if (d[r.codice] === 'ignora') v[r.codice] = Object.assign({}, v[r.codice] || { p: r.listinoPrima, nome: r.nome, data: f.data }, { ign: r.netto });
+      r.applicato = true; cambiato = true;
+    });
+    if (cambiato) db27Commit_([['fatture/' + id, f], ['prezzi/' + chiave(f.fornitore), { fornitore: f.fornitore, voci: voci(f.fornitore) }]]);
+  });
+  // 2) bolle nuove
+  const dal = Number(pr.getProperty('bolle_t') || Date.now() - 864e5), ora = Date.now(), prove = JSON.parse(pr.getProperty('bolle_prove') || '{}'); let resta = 0, n = 0;
+  fbCambiati_('bolle', dal - 120000).sort(function (a, b) { return a.agg - b.agg; }).forEach(function (b) {
+    if (b.fornitore === 'laura-catering' || !b.img || fat['bolla-' + b.id] || prove[b.id] >= 3) return;
+    if (n >= 3) { resta = resta || b.agg; return; } n++;
+    let righe;
+    try { righe = prezziLeggiBolla_(String(b.img).replace(/^data:[^,]*,/, '')); }
+    catch (e) { prove[b.id] = (prove[b.id] || 0) + 1; resta = resta || b.agg; console.log('Prezzi bolla ' + b.id + ': ' + e); return; }
+    const v = voci(b.fornitore), l = prezziConfronta_(righe, v, prezziListino_(ss, b.fornitore).prezzi, b.data), aum = l.filter(function (r) { return r.stato === 'aumento'; });
+    const nf = (DB27_FORNITORI[Object.keys(DB27_FORNITORI).filter(function (t) { return DB27_FORNITORI[t][0] === b.fornitore; })[0]] || [])[1] || b.fornitore;
+    db27Commit_([['fatture/bolla-' + b.id, { fornitore: b.fornitore, nomeFornitore: nf, bolla: b.id, nome: 'Bolla ' + nf, data: b.data, url: '', righe: l, aumenti: aum.length, decisioni: {} }], ['prezzi/' + chiave(b.fornitore), { fornitore: b.fornitore, voci: v }]]);
+    if (aum.length) ['Andrea Colnago', 'Meris Bertuletti'].forEach(function (nm) {
+      hubPush_(nm, '💸 ' + nf + ': ' + aum.length + ' prezz' + (aum.length === 1 ? 'o aumentato' : 'i aumentati'), aum.slice(0, 3).map(function (r) { return r.nome.slice(0, 22) + ' +' + r.diff + '%'; }).join(' · '));
+    });
+  });
+  pr.setProperty('bolle_prove', JSON.stringify(prove)); pr.setProperty('bolle_t', String(resta || ora));
 }
 function prezziLeggiLaura_(t) {
   t = String(t).replace(/\r/g, '').replace(/\n+/g, ' ');

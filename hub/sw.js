@@ -1,5 +1,5 @@
 /* ALP HUB: prende sempre la versione nuova dalla rete; senza rete apre la copia salvata. */
-const C = 'hub-v31';
+const C = 'hub-v32';
 const BASE = ['./', 'manifest.json', '../fb.js', '../comune.js', 'verifica.js', 'hub.css', 'js/locale.js', 'js/base.js', 'js/dati.js', 'js/oggi.js', 'js/permessi.js', 'js/fornitori.js', 'js/cassa.js', 'js/gestione.js', 'js/notifiche.js', 'js/richieste.js', 'js/bacheca.js', 'js/orari.js', 'js/avvio.js', 'marchio.png', 'sfondo.jpg', 'icone/icona-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(BASE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('hub-') && x !== C).map(x => caches.delete(x))))); self.clients.claim(); });

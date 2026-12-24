@@ -221,12 +221,12 @@ function renderPrezzi() {
   const da = ymd(new Date(Date.now() - 30 * 864e5)), out = []; let aperte = 0;
   Object.values(fatture).filter(f => String(f.data) >= da).sort((a, b) => String(b.data).localeCompare(String(a.data))).forEach(f => {
     const r = (f.righe || []).filter(x => ['aumento', 'calo', 'da verificare'].includes(x.stato)); if (!r.length) return;
-    out.push(`<span class="lab" style="margin-top:10px">${esc(dataIt(f.data).toUpperCase())} · <a href="${esc(f.url)}" target="_blank" style="color:var(--rosso)">fattura</a></span>`);
+    out.push(`<span class="lab" style="margin-top:10px">${esc(dataIt(f.data).toUpperCase())} · ${esc((f.nomeFornitore || 'Laura Catering').toUpperCase())} · ${f.bolla ? `<button data-vbolla="${esc(f.bolla)}" style="border:0;background:none;padding:0;font:inherit;color:var(--rosso);text-decoration:underline">bolla</button>` : `<a href="${esc(f.url)}" target="_blank" style="color:var(--rosso)">fattura</a>`}</span>`);
     r.forEach(x => {
       const d = (f.decisioni || {})[x.codice]; if (!d && x.stato === 'aumento') aperte++;
       const col = x.stato === 'aumento' ? 'var(--rosso)' : x.stato === 'calo' ? '#4a4d00' : 'var(--muted)';
-      out.push(`<div class="li" style="align-items:flex-start;padding:8px 0;flex-wrap:wrap"><span style="flex:1;min-width:60%"><b>${esc(x.nome)}</b><br><span class="s12 mut">${esc(x.codice)} · ${eur(x.listinoPrima)} → </span><b class="s13" style="color:${col}">${eur(x.netto)} (${x.diff > 0 ? '+' : ''}${x.diff}%)</b>${x.stato === 'da verificare' ? '<br><span class="s12 mut">lettura incerta: controlla la fattura</span>' : ''}</span>
-        ${d ? `<span class="s12 b8">${d === 'accetta' ? '✓ accettato' + (x.applicato ? ', listino aggiornato' : ' (aggiorno entro 15 min)') : d === 'contesta' ? '✉️ contestato' : 'ignorato'}</span>`
+      out.push(`<div class="li" style="align-items:flex-start;padding:8px 0;flex-wrap:wrap"><span style="flex:1;min-width:60%"><b>${esc(x.nome)}</b><br><span class="s12 mut">${esc(f.bolla ? { KG: 'al kg', PZ: 'al pezzo', CARTONE: 'a cartone' }[x.um] || x.um : x.codice)} · ${eur(x.listinoPrima)} → </span><b class="s13" style="color:${col}">${eur(x.netto)} (${x.diff > 0 ? '+' : ''}${x.diff}%)</b>${x.stato === 'da verificare' ? '<br><span class="s12 mut">lettura incerta: controlla la ' + (f.bolla ? 'bolla' : 'fattura') + '</span>' : ''}</span>
+        ${d ? `<span class="s12 b8">${d === 'accetta' ? '✓ accettato' + (x.applicato ? (x.food && x.food.length ? ', food cost aggiornato' : ', aggiorna il costo in Prodotti') : ' (aggiorno entro 15 min)') : d === 'contesta' ? '✉️ contestato' : 'ignorato'}</span>`
           : `<span class="row" style="gap:6px"><button class="btn" style="height:34px;font-size:13px;padding:0 12px" data-prz="accetta" data-f="${f.id}" data-c="${esc(x.codice)}">Accetta</button><button class="btn g" style="height:34px;font-size:13px;padding:0 12px" data-prz="contesta" data-f="${f.id}" data-c="${esc(x.codice)}">Contesta</button><button class="btn g" style="height:34px;font-size:13px;padding:0 10px" data-prz="ignora" data-f="${f.id}" data-c="${esc(x.codice)}">✕</button></span>`}</div>`);
     });
   });
@@ -236,7 +236,17 @@ function renderPrezzi() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-prz]'); if (!b || !F) return;
   const f = fatture[b.dataset.f], c = b.dataset.c, x = (f.righe || []).find(r => r.codice === c), v = b.dataset.prz;
-  if (v === 'accetta' && !confirm('Accetto il nuovo prezzo di ' + x.nome + ' (' + eur(x.netto) + ')? Aggiorno listino e food cost.')) return;
+  if (v === 'accetta' && !confirm('Accetto il nuovo prezzo di ' + x.nome + ' (' + eur(x.netto) + ')? Aggiorno il listino e, se è collegato, il food cost. I prezzi di vendita non cambiano.')) return;
   try { await F.fs.updateDoc(F.fs.doc(F.db, 'fatture', f.id), { ['decisioni.' + c]: v, agg: Date.now() }); tic(true); } catch (err) { return toast('Non salvato', 1); }
-  if (v === 'contesta') location.href = 'https://wa.me/?text=' + encodeURIComponent('Buongiorno, nella fattura Laura Catering del ' + dataIt(f.data) + ' il prezzo di ' + x.nome + ' (cod. ' + c + ') è ' + eur(x.netto) + ' invece dei ' + eur(x.listinoPrima) + ' del listino. Potete verificare? Grazie, Andrea – Amo la Pizza');
+  if (v === 'contesta') location.href = 'https://wa.me/?text=' + encodeURIComponent('Buongiorno, nella ' + (f.bolla ? 'bolla' : 'fattura') + ' ' + (f.nomeFornitore || 'Laura Catering') + ' del ' + dataIt(f.data) + ' il prezzo di ' + x.nome + ' (cod. ' + c.replace(/_[A-Z]+$/, '') + ') è ' + eur(x.netto) + ' invece di ' + eur(x.listinoPrima) + '. Potete verificare? Grazie, Andrea – Amo la Pizza');
+});
+/* foto della bolla a tutto schermo (solo titolari) */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-vbolla]'); if (!b || !F) return;
+  try {
+    const d = await F.fs.getDoc(F.fs.doc(F.db, 'bolle', b.dataset.vbolla)); if (!d.exists() || !/^data:image\//.test(d.data().img || '')) return toast('Foto non trovata', 1);
+    const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#1f1a17;overflow:auto;-webkit-overflow-scrolling:touch';
+    const x = document.createElement('button'), i = document.createElement('img'); x.className = 'btn'; x.textContent = 'Chiudi'; x.style.cssText = 'position:sticky;top:12px;left:12px;margin:12px;z-index:1'; x.onclick = () => o.remove();
+    i.src = d.data().img; i.alt = 'Foto della bolla'; i.style.cssText = 'display:block;width:max(100%,900px)'; o.append(x, i); document.body.appendChild(o);
+  } catch (err) { toast('Foto non caricata', 1); }
 });

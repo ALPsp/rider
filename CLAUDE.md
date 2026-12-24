@@ -70,6 +70,8 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - File dell'app (divisi il 24/12/2026): `hub/index.html` = solo pagina; `hub/hub.css`; `hub/js/` un file per sezione (base, dati, oggi, permessi, fornitori, cassa, gestione, notifiche, richieste, bacheca, orari, avvio per ultimo),
   script normali che condividono le variabili: niente nomi doppi tra file. `hub/js/locale.js` = tutto quello che cambia da un locale all'altro. File nuovo → aggiungerlo in index.html e in `hub/sw.js`.
 - Script: `hubOrario` (timbrature, spunte, foto, orari, accessi) e lavori separati `lavoroCassa`, `lavoroFornitori`, `lavoroReport`, ognuno ogni 15 min (`installaLavori` li crea). Un lavoro nuovo pesante = funzione sua con `hubLavoro_`, non dentro `hubOrario`.
+- Prezzi dalle bolle: `prezziBolle_` (dentro lavoroFornitori) legge i prezzi dalla foto in `bolle` per tutti tranne Laura (che ha le fatture), confronta con `prezzi/_BOLLE-<fornitore>` o col listino del Foglio, scrive `fatture/bolla-<id>`, avvisa solo Andrea e Meris.
+  I prezzi si leggono SOLO nello script, mai sul telefono dei dipendenti. "Accetta" aggiorna Foglio e costo in `ricette/_INGREDIENTI` (`prezziFoodCost_`, collegamento per codice dalla scheda FC INGREDIENTI).
 - Solo guardare: `permessi/<nome>.guarda` = vede ma non modifica (Luisa Rota e Stefano Colnago). Ogni regola di scrittura nuova in firestore.rules deve avere `scrive()`.
 - Prima Amo la Pizza; la versione da vendere ad altri locali viene dopo: intanto non scrivere dati del locale nelle sezioni, metterli in `locale.js`.
 
