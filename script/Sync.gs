@@ -1708,16 +1708,29 @@ function ctrlBanca_(mov, attesi, da, a) {
 }
 
 /* ---- lettura dei file ---- */
+/** I totali tornano? Banca: saldo iniziale + movimenti = finale. Fattura: righe + IVA vicino al totale. */
+function ctrlTorna_(o) {
+  const n = function (x) { return ctrlN_(x); };
+  if (o.tipo === 'banca') { const l = o.movimenti || []; return l.length > 0 && (n(o.iniziale) === null || n(o.finale) === null || Math.abs(n(o.iniziale) + l.reduce(function (s, m) { return s + (n(m.i) || 0); }, 0) - n(o.finale)) < 0.06); }
+  if (o.tipo === 'fattura') { const s = (o.righe || []).reduce(function (t, r) { return t + (n(r.importo) || 0); }, 0), t = Math.abs(n(o.totale) || 0); return s > 0 && t / s > 0.97 && t / s < 1.24; }
+  return true;
+}
+/** Prima il modello veloce; se i totali non tornano si riprova con quello più preciso. */
 function ctrlGemini_(blob, prompt, tFine) {
   if (Date.now() > tFine) throw new Error('CTRL_TEMPO');
-  const seg = hubLista_('segreti').app || {}; if (!seg.gemini) throw new Error('manca la chiave per leggere i documenti'); let ult = '';
-  const mod = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+  const seg = hubLista_('segreti').app || {}; if (!seg.gemini) throw new Error('manca la chiave per leggere i documenti'); let ult = '', forse = null;
+  const mod = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'], corpo = JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } });
   for (let i = 0; i < mod.length; i++) {
-    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mod[i] + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': seg.gemini },
-      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
-    if (r.getResponseCode() !== 200) { ult = mod[i] + ' ' + r.getResponseCode(); continue; }
-    try { const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join(''); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { ult = mod[i] + ' ' + e; }
+    if (i === 1 && forse) continue;                       // il veloce ha risposto: per ricontrollare serve quello preciso
+    if (Date.now() > tFine) { if (forse) break; throw new Error('CTRL_TEMPO'); }
+    try {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mod[i] + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': seg.gemini }, payload: corpo });
+      if (r.getResponseCode() !== 200) { ult = mod[i] + ' ' + r.getResponseCode(); continue; }
+      const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join(''), o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+      if (ctrlTorna_(o)) return o; forse = o;
+    } catch (e) { ult = mod[i] + ' ' + e; }
   }
+  if (forse) return forse;
   throw new Error('lettura non riuscita (' + ult + ')');
 }
 function ctrlLetto_(file, f) { const c = CacheService.getScriptCache(), k = 'ctrl_' + file.getId() + '_' + file.getLastUpdated().getTime(), x = c.get(k); if (x) return JSON.parse(x); const o = f(), t = JSON.stringify(o); if (t.length < 95000) c.put(k, t, 21600); return o; }
