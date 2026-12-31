@@ -1080,7 +1080,7 @@ function contiGiorno(giorno, auto, mio, pr, fatt) {
   if (nz && Number(auto.fattureN) > 0) { const manca = []; for (let i = Number(nz[1]); i <= Number(nz[2] || nz[1]) && manca.length < 20; i++) if (!visti[i]) manca.push(i); if (manca.length) o.avvisi.push((manca.length === 1 ? 'Manca la foto della fattura ' : 'Mancano le foto delle fatture ') + manca.join(', ')); }
   return o;
 }
-const CH_DAL = '2027-01-01', CH_TITOLARI = ['Andrea Colnago', 'Meris Bertuletti'];
+const CH_DAL = '2026-12-31', CH_TITOLARI = ['Andrea Colnago', 'Meris Bertuletti'];
 /** Documenti di una raccolta con campo "data" da un giorno in poi. */
 function fbDal_(coll, giorno) {
   const q = { structuredQuery: { from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: giorno } } } } };
@@ -1109,10 +1109,11 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     if (!(vC[i][0] instanceof Date)) continue; const k = data_(vC[i][0]); if (k < dal || k > oggi) continue;
     const c = vC[i], z = zr[k] || {}, p = pranzi[k] || null, m = app[k] || {}, ff = fatt[k] || [], iM = rM[k];
     if (su[k] != null && c[4] !== '' && Math.abs(Number(c[6] || 0) - su[k]) > 0.004) metti(shC, vC, i, 7, su[k]);      // SumUp vero, anche se all'inizio c'era solo il POS rider di Z-Menù
-    if (iM == null || (!p && !m.salvata && !ff.length)) continue;
+    if (!p && !m.salvata && !ff.length) continue;
     const n = function (x) { return typeof x === 'number' ? x : 0; };
     const auto = c[4] === '' ? null : { incasso: n(c[4]), bancomat: n(c[5]), sumup: n(c[6]), deliveroo: n(c[7]), nonRiscossi: n(c[8]), fatture: n(c[9]), fattureN: z.fattureN, fattureNum: z.fattureNum };
     const o = contiGiorno(k, auto, m, p, ff), delP = ff.filter(function (f) { return f.turno === 'pranzo'; }), delC = ff.filter(function (f) { return f.turno !== 'pranzo'; });
+    if (iM != null) {      // le schede Modulo e Confronto partono dal 1/1/2027; il 31/12/2026 sta solo in Chiusura
     // scheda Modulo: solo le caselle senza formula
     const mm = function (col, x) { metti(shM, vM, iM, col, x); };
     ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
@@ -1123,6 +1124,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     // scheda Confronto: i numeri di Andrea e Meris e la loro scelta
     CONTI_VOCI.forEach(function (v, j) { metti(shF, vF, iM, 3 + j * 4, o.m[v]); metti(shF, vF, iM, 6 + j * 4, (m.scelte || {})[v] || ''); });
     const sal = m.salvata ? Utilities.formatDate(new Date(m.salvata), 'Europe/Rome', 'dd/MM HH:mm') : ''; if (String(vF[iM][26]) !== sal) { shF.getRange(iM + 1, 27).setNumberFormat('@').setValue(sal); }
+    }
     // scheda Chiusura: quello che prima si scriveva a mano
     if (p) metti(shC, vC, i, 3, String(p.chi || '').split(' ')[0]);
     if (p || m.salvata) { metti(shC, vC, i, 11, o.uscite); metti(shC, vC, i, 12, usTesto((p && p.uscite || []).concat(m.uscite || [])).join('  ')); metti(shC, vC, i, 21, nrTesto(o.nr).concat(ftTesto(ff)).join('  ')); }
