@@ -1319,8 +1319,8 @@ function reportLunedi_(forza) {
     });
   });
   // 2) INCASSI contro obiettivi (Foglio CHIUSURA 2027)
-  const inc = {};
-  try { SpreadsheetApp.openById(CASSA_2027).getSheetByName('Chiusura').getDataRange().getValues().forEach(function (r) { if (r[0] instanceof Date) inc[data_(r[0])] = r; }); } catch (x) {}
+  const inc = {}, leggiInc = function () { try { SpreadsheetApp.openById(CASSA_2027).getSheetByName('Chiusura').getDataRange().getValues().forEach(function (r) { if (r[0] instanceof Date) inc[data_(r[0])] = r; }); } catch (x) {} };
+  leggiInc(); if (!forza && !(inc[a] && typeof inc[a][4] === 'number')) { hubCassa_(); leggiInc(); }   // il PDF di domenica arriva alle 7:07: se la cassa non è ancora passata lo si legge adesso
   if (!forza && h < 8 && !(inc[a] && typeof inc[a][4] === 'number')) return;   // la domenica arriva da Z-Menù alle 7:00: si aspetta il giro dopo
   let totInc = 0, totObi = 0, totDiffC = 0;
   const righeInc = giorni.map(function (g) {
