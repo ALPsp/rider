@@ -851,7 +851,8 @@ function hubBackup() {
   let cart = null; try { cart = DriveApp.getFolderById(pr.getProperty('hub_backup')); } catch (e) {}
   if (!cart) { cart = DriveApp.createFolder('ALP HUB – Backup'); pr.setProperty('hub_backup', cart.getId()); }
   const dati = {};
-  ['staffOrari', 'staffEccezioni', 'mansioni', 'richieste', 'messaggi', 'verifiche', 'timbrature', 'spunte', 'permessi'].forEach(function (c) { dati[c] = hubLista_(c); });
+  ['staffOrari', 'staffEccezioni', 'mansioni', 'richieste', 'messaggi', 'verifiche', 'timbrature', 'spunte', 'permessi',
+    'fornitori', 'articoli', 'catalogoOrdini', 'codiciFornitore', 'prezzi', 'ordiniFornitori', 'fatture', 'prodotti', 'ricette', 'foodCost', 'pranzo', 'cassa', 'fattureEmesse'].forEach(function (c) { dati[c] = hubLista_(c); });   // le foto (bolle, fotoFatture, fotoMansioni) no: troppo pesanti
   Object.keys(dati.richieste).forEach(function (k) { delete dati.richieste[k].img; });   // niente certificati nel backup
   cart.createFile('backup-hub-' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd') + '.json', JSON.stringify(dati), 'application/json');
   const f = cart.getFiles(), tutti = []; while (f.hasNext()) tutti.push(f.next());
