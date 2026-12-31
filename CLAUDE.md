@@ -115,3 +115,10 @@ Dal 1/1/2027 (`DA_2027` in pranzo.js, `CH_DAL` in Sync.gs). Il pulsante "Incasso
 - **IL SITO È PUBBLICO: mai mettere costi, fornitori o grammi nei file del repo** (`ingredienti.js` ha solo unità, allergeni, calorie, chiave dell'app clienti).
 - Regola di Andrea: il prezzo di vendita non cambia MAI da solo; se i costi salgono compare solo "Proposta di aumento" (confronto con `costoVisto`).
 - Da ora la fonte è il database, non più le schede FC del Foglio. NON rilanciare `carica2027()`: sovrascrive prodotti e ricette.
+
+## Controlli automatici (31/12/2026)
+- Avviso "Collegamento fermo": `hubGuardiano_` in Sync.gs, dentro `hubPromemoria`, ogni 15 min dalle 8 alle 23. `hubBackup` salva anche ricette, prezzi, ordini, fatture, chiusure.
+- Report del lunedì: lo script prepara solo il file "Report lunedi ALP HUB.txt" (Drive, cartella "ALP HUB – Report"); il report unico lo manda Claude (attività programmata, 7:15). Niente email.
+- Registro bolle: `prezziBolle_` legge ogni foto (anche Laura) e scrive una riga per articolo nel Foglio "Registro bolle ALP HUB" (proprietà script `registro_bolle`).
+- Primo del mese 10:08: promemoria unico (fatture dal cassetto fiscale + movimenti banca, cartella Drive "DA CONTROLLARE - fatture e banca"). Il 10 alle 15:08: controllo del mese prima (bolle, fatture, banca), poi il mese è chiuso.
+- Script delle mail: progetto separato "ORGANIZZA MAIL" (senza titolo, id `12oN70LXWn1tHwYxZoL3mGDjulHttzJGBYm4_vCbubML86Vs8IkupAomy`), non è nel repo. `nomeLibero_`: più documenti nello stesso giorno → (2), (3).
