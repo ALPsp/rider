@@ -1037,7 +1037,7 @@ function hubCassa_() {
   const cl = SpreadsheetApp.openById(CASSA_2027).getSheetByName('Clienti a fattura');
   const clienti = cl ? cl.getDataRange().getValues().slice(1).map(function (r) { return String(r[0]).trim(); }).filter(String) : [];
   const nomiNr = clienti.slice(); ((app._clienti || {}).nomi || []).forEach(function (n) { if (!nomiNr.some(function (x) { return x.toLowerCase() === String(n).toLowerCase(); })) nomiNr.push(n); });
-  const cc = CacheService.getScriptCache(), firmaNr = JSON.stringify(nomiNr); if (cc.get('nr_nomi') !== firmaNr) { db27Commit_([['pranzo/_clienti', { nomi: nomiNr }]]); cc.put('nr_nomi', firmaNr, 21600); }      // elenco per la maschera del pranzo
+  const cc = CacheService.getScriptCache(), fCas = ((app._fondi || {}).voci || []).filter(function (x) { return /cassettone/i.test(x.n); })[0], docNr = { nomi: nomiNr, fondo: fCas ? Number(fCas.e) : null }, firmaNr = JSON.stringify(docNr); if (cc.get('nr_nomi') !== firmaNr) { db27Commit_([['pranzo/_clienti', docNr]]); cc.put('nr_nomi', firmaNr, 21600); }      // elenco per la maschera del pranzo
   db27Commit_([['report/cassa', { giorni: giorni, clienti: clienti, fonte: 'CHIUSURA 2027 (+ archivio 2026 in sola lettura)' }]]);
 }
 
@@ -1071,6 +1071,9 @@ function contiGiorno(giorno, auto, mio, pr, fatt) {
   // incongruenze del pranzo
   const NOMI = { incasso: 'incasso', bancomat: 'bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo', nonRiscossi: 'non riscossi', fatture: 'fatture' };
   if (p && o.nettoPranzo < -0.004) o.avvisi.push('Pranzo: i contanti vengono sotto zero, un importo è sbagliato');
+  const rA = pr ? num(pr.riderAtteso) : null, rV = pr ? num(pr.rider) : null, it = function (x) { return x.toFixed(2).replace('.', ',') + ' €'; };      // contanti del rider: attesi dalle consegne, versati scritti dal cassiere
+  if (rA != null && rV != null && Math.abs(rV - rA) > 0.004) o.avvisi.push('Rider: versati ' + it(rV) + ' invece di ' + it(rA));
+  if (rA > 0 && rV == null) o.avvisi.push('Rider: non è scritto quanto ha versato, attesi ' + it(rA));
   if (p && auto) CONTI_VOCI.forEach(function (k) { if (num(auto[k]) != null && p[k] - auto[k] > 0.004) o.avvisi.push('Pranzo: ' + NOMI[k] + ' più alto del totale del giorno'); });
   const visti = {}; fatt.forEach(function (f) { const n = String(f.n || '').trim(); if (!n) return; if (visti[n]) o.avvisi.push('Fattura ' + n + ' caricata due volte'); visti[n] = 1; });
   const nz = auto && String(auto.fattureNum || '').match(/^(\d+)(?:\D+(\d+))?$/);
@@ -1113,7 +1116,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     // scheda Modulo: solo le caselle senza formula
     const mm = function (col, x) { metti(shM, vM, iM, col, x); };
     ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
-    if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
+    if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : ''); if (vM[iM].length > 45) mm(46, p && typeof p.riderAtteso === 'number' ? p.riderAtteso : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
     mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite)).join('  ') : '');
     mm(23, nrTesto(m.nrSera).concat(ftTesto(delC), usTesto(m.uscite)).join('  '));
     mm(34, o.fineMese || ''); mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
@@ -1151,9 +1154,20 @@ function fattureSuDrive_(l, oggi) {
     } catch (e) { console.log('Fattura ' + f.id + ': ' + e); }
   });
 }
+/** Ogni 5 minuti a pranzo: contanti che i rider devono versare = consegne del pranzo pagate in contanti (dal Foglio Consegne), senza il loro fondo → pranzo/_rider. */
+function riderPranzo_() {
+  const oggi = data_(new Date()), per = {}; let tot = 0;
+  righe_('Consegne').forEach(function (c) {
+    if (!c.Consegnata || c.Pagamento !== 'Contanti' || !c.Rider) return; const d = new Date(c.Consegnata);
+    if (data_(d) !== oggi || servizio_(d) !== 'Pranzo') return; const e = Number(c.Importo) || 0; per[c.Rider] = (per[c.Rider] || 0) + e; tot += e;
+  });
+  const r2 = function (x) { return Math.round(x * 100) / 100; };
+  db27Commit_([['pranzo/_rider', { giorno: oggi, tot: r2(tot), voci: Object.keys(per).map(function (n) { return { n: n.split(' ')[0], e: r2(per[n]) }; }), ora: Date.now() }]]);
+}
 /** Ogni minuto (dentro hubPromemoria), dalle 11: quando un cassiere salva il pranzo avvisa Andrea e Meris. */
 function hubAvvisiPranzo_(m) {
   if (m < 11 * 60) return;
+  if (m >= 11 * 60 + 30 && m < 17 * 60 + 10 && m % 5 === 0) try { riderPranzo_(); } catch (e) { console.log('Contanti del rider: ' + e); }
   const pr = PropertiesService.getScriptProperties(), ora = Date.now(), dal = Number(pr.getProperty('hub_pr_t') || ora) - 90000, c = CacheService.getScriptCache();
   const nuovi = fbCambiati_('pranzo', dal); pr.setProperty('hub_pr_t', String(ora));
   nuovi.forEach(function (p) {

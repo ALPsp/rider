@@ -37,7 +37,7 @@ const soloLettura = x => {
 };
 const ANDREA = LOCALE.proprietario, VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), pranzo: () => puo('cassaS') || (puo('cassa') && !!prMod), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
 function applicaPermessi() {
-  if (!puo('cassa')) { cassaRep = null; cassaConte = {}; pranzi = {}; if (!puo('cassaS')) { fattEm = {}; pranzoOggi = null; } } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
+  if (!puo('cassa')) { cassaRep = null; cassaConte = {}; pranzi = {}; if (!puo('cassaS')) { fattEm = {}; pranzoOggi = null; pranzoRider = null; pranzoFondo = null; } } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
   const v = ($$('.view').find(x => x.classList.contains('on')) || { id: 'v-oggi' }).id.slice(2);
   disegnaNav(); if (VISTE[v] && !VISTE[v]()) vai('oggi'); else $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
   render();

@@ -24,11 +24,11 @@ function ascolta() {
   if (me.nome === ANDREA && me.r === 'titolare') on(fs.collection(db, 'permessi'), s => { permD = {}; permS = []; s.forEach(d => { if (d.id === '_STAFF') { try { permS = JSON.parse(d.data().l); } catch (e) {} } else permD[d.id] = d.data(); }); renderPermessi(); });
   if (puo('cassa')) { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; aggCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); aggCassa(); });
     const d0 = new Date(); d0.setDate(d0.getDate() - 45); const dal = [ymd(d0), DA_2027].sort()[1];
-    on(q('pranzo', fs.where('data', '>=', dal)), s => { pranzi = {}; s.forEach(d => { pranzi[d.id] = d.data(); }); pranzoLetto = true; pranzoOggi = pranzi[oggi()] || null; pranzoAttesa = false; pranzoClienti = nrClienti(); aggCassa(); aggPranzo(); });
+    on(q('pranzo', fs.where('data', '>=', dal)), s => { pranzi = {}; s.forEach(d => { pranzi[d.id] = d.data(); }); pranzoLetto = true; pranzoOggi = pranzi[oggi()] || null; pranzoAttesa = false; pranzoClienti = nrClienti(); aggCassa(); aggPranzo(); }); ascoltaPranzo(on, fs, db);
     on(q('fattureEmesse', fs.where('data', '>=', dal)), s => { fattEm = {}; s.forEach(d => { fattEm[d.id] = Object.assign({ id: d.id }, d.data()); }); aggCassa(); aggPranzo(); }); }
   else if (puo('cassaS')) {
     stop.push(fs.onSnapshot(fs.doc(db, 'pranzo', oggi()), { includeMetadataChanges: true }, d => { pranzoLetto = true; pranzoOggi = d.exists() ? d.data() : null; pranzoAttesa = d.metadata.hasPendingWrites; aggPranzo(); }, e => console.log(e)));
-    on(fs.doc(db, 'pranzo', '_clienti'), d => { pranzoClienti = d.exists() ? d.data().nomi || [] : []; aggPranzo(); });
+    on(fs.doc(db, 'pranzo', '_clienti'), d => { pranzoClienti = d.exists() ? d.data().nomi || [] : []; aggPranzo(); }); ascoltaPranzo(on, fs, db);
     on(q('fattureEmesse', fs.where('data', '==', oggi()), fs.where('turno', '==', 'pranzo')), s => { fattEm = {}; s.forEach(d => { fattEm[d.id] = Object.assign({ id: d.id }, d.data()); }); aggPranzo(); }); }
   if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
   if (puo('squa')) {

@@ -30,6 +30,9 @@ function contiGiorno(giorno, auto, mio, pr, fatt) {
   // incongruenze del pranzo
   const NOMI = { incasso: 'incasso', bancomat: 'bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo', nonRiscossi: 'non riscossi', fatture: 'fatture' };
   if (p && o.nettoPranzo < -0.004) o.avvisi.push('Pranzo: i contanti vengono sotto zero, un importo è sbagliato');
+  const rA = pr ? num(pr.riderAtteso) : null, rV = pr ? num(pr.rider) : null, it = function (x) { return x.toFixed(2).replace('.', ',') + ' €'; };      // contanti del rider: attesi dalle consegne, versati scritti dal cassiere
+  if (rA != null && rV != null && Math.abs(rV - rA) > 0.004) o.avvisi.push('Rider: versati ' + it(rV) + ' invece di ' + it(rA));
+  if (rA > 0 && rV == null) o.avvisi.push('Rider: non è scritto quanto ha versato, attesi ' + it(rA));
   if (p && auto) CONTI_VOCI.forEach(function (k) { if (num(auto[k]) != null && p[k] - auto[k] > 0.004) o.avvisi.push('Pranzo: ' + NOMI[k] + ' più alto del totale del giorno'); });
   const visti = {}; fatt.forEach(function (f) { const n = String(f.n || '').trim(); if (!n) return; if (visti[n]) o.avvisi.push('Fattura ' + n + ' caricata due volte'); visti[n] = 1; });
   const nz = auto && String(auto.fattureNum || '').match(/^(\d+)(?:\D+(\d+))?$/);
@@ -115,7 +118,7 @@ function prendiVoce(id, elenco, cosa) {
 }
 
 /* ---------- INCASSO PRANZO (blocco "cassaS"): una volta salvato lo cambiano solo Andrea e Meris ---------- */
-let pranzoOggi = null, pranzoAttesa = false, pranzoLetto = false, pranzoClienti = [], bozza = null, prMod = '', prSospeso = false;
+let pranzoOggi = null, pranzoAttesa = false, pranzoLetto = false, pranzoClienti = [], pranzoFondo = null, pranzoRider = null, bozza = null, prMod = '', prSospeso = false;
 /** Giorno della maschera: oggi per i cassieri, quello scelto in Chiusure quando Andrea o Meris correggono. */
 const prG = () => prMod && puo('cassa') ? prMod : oggi();
 const scrivendo = s => { const a = document.activeElement; return !!a && a.matches('input,textarea') && $(s).contains(a); };
@@ -131,9 +134,14 @@ function prendiBozza() {
 function tieniBozza() { if (!prMod) try { localStorage.setItem(chiaveBozza(), JSON.stringify(bozza)); } catch (e) {} }
 /** I numeri scritti nella maschera, pronti per i conti e per il salvataggio. */
 function pranzoScritto() { const b = prendiBozza(), o = { nr: b.nr, uscite: b.uscite }; BZ.concat('rider').forEach(k => { o[k] = importo(b[k]); }); return o; }       // rider = contanti versati dal rider nel cassettone: solo controllo, sono già dentro l'incasso
+/** Contanti che il rider deve versare: consegne del pranzo pagate in contanti (le calcola lo script, pranzo/_rider). Correggendo vale quello salvato. */
+const riderAtteso = () => { const g = prG(); if (prMod && puo('cassa') && pranzi[g]) return pranzi[g].riderAtteso == null ? null : pranzi[g].riderAtteso; return pranzoRider && pranzoRider.giorno === g && (pranzoRider.voci || []).length ? pranzoRider.tot : null; };
+const fondoTesto = n => pranzoFondo == null ? 'oltre al fondo fisso' : 'oltre ai ' + euro(pranzoFondo) + ' di fondo' + (n == null ? '' : ' · in tutto ' + euro(n + pranzoFondo));
 function contaPranzo() {
   if (!$('#prNetto')) return; const o = pranzoScritto(), c = contiGiorno(prG(), null, null, o, fattDel(prG()));
   $('#prNetto').textContent = o.incasso == null ? '—' : euro(c.nettoPranzo); $('#prNetto').style.color = o.incasso != null && c.nettoPranzo < 0 ? 'var(--rosso)' : '';
+  $('#prFondo').textContent = fondoTesto(o.incasso == null ? null : c.nettoPranzo); const a = riderAtteso(), d = a != null && o.rider != null ? Math.round((o.rider - a) * 100) / 100 : null;
+  $('#prRd').textContent = d == null ? '' : Math.abs(d) < 0.005 ? '✓ Giusto' : (d > 0 ? 'Ci sono ' + euro(d) + ' in più' : 'Mancano ' + euro(-d)); $('#prRd').style.color = d != null && Math.abs(d) > 0.004 ? 'var(--rosso)' : '#4a7a00';
 }
 function renderPranzo() {
   const b = $('#pranzoBtn'); if (!b || !me) return;
@@ -146,7 +154,7 @@ function renderPranzo() {
   if (!corregge && pranzoOggi) {
     const p = pranzoOggi, c = contiGiorno(g, null, null, p, ff), N = { incasso: 'Incasso pranzo', bancomat: 'Bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo / bonifico' };
     w.innerHTML = `<div class="card" style="background:var(--lime2)"><h2>${pranzoAttesa ? 'Aspetto la rete' : '✓ Pranzo salvato'}</h2><span class="s13">${pranzoAttesa ? 'Il pranzo parte appena torna la connessione: tieni aperta l\'app.' : 'Non si può più cambiare. Se c\'è un errore dillo ad Andrea o Meris.'}</span></div>
-      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Contanti versati dal rider', p.rider], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}<div class="li"><span class="b8">Contanti che dovresti avere</span><b>${euro(c.nettoPranzo)}</b></div></div>`;
+      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Contanti versati dal rider', p.rider], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}<div class="li"><span class="b8">Contanti nel cassettone<br><span class="s12 mut">${fondoTesto(c.nettoPranzo)}</span></span><b style="white-space:nowrap">${euro(c.nettoPranzo)}</b></div></div>`;
     return;
   }
   const z = prendiBozza(), campo = (k, t) => `<label>${t}<input data-pr="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(z[k] || '')}"></label>`;
@@ -155,9 +163,9 @@ function renderPranzo() {
     ${blocco('Non riscossi', z.nr, z.nr.map((x, i) => rigaVoce(x.c, x.e, `data-prx="nr${i}"`)).join('') + nuovaVoce('prN', 'Cliente', pranzoClienti, 'Aggiungi non riscosso'))}
     ${blocco('Fatture', f1, f1.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="giorno" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura</button>`)}
     ${blocco('Fatture fine mese', f2, f2.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="fineMese" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura di fine mese</button>`)}
-    <div class="card"><h2>Contanti versati dal rider</h2>${campo('rider', 'Quanto hai messo nel cassettone')}</div>
+    <div class="card"><h2>Contanti del rider</h2><div class="row sp"><span class="b8">Contanti che dovresti avere dal rider</span><b style="font-size:18px;white-space:nowrap">${euro(riderAtteso())}</b></div><span class="s12 mut">${riderAtteso() == null ? 'Nessuna consegna in contanti segnata finora nell\'app dei rider.' : corregge ? 'Dalle consegne segnate nell\'app dei rider, senza il suo fondo.' : (pranzoRider.voci || []).map(x => esc(x.n) + ' ' + euro(x.e)).join(', ') + ' · senza il suo fondo · aggiornato alle ' + new Date(pranzoRider.ora).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>${campo('rider', 'Versati dal rider nel cassettone')}<span class="s13 b8" id="prRd" role="status"></span></div>
     ${blocco('Uscite', z.uscite, z.uscite.map((x, i) => rigaVoce(x.t, x.e, `data-prx="us${i}"`)).join('') + nuovaVoce('prU', 'Cosa', null, 'Aggiungi uscita'))}
-    <div class="card"><div class="row sp"><span class="b8">Contanti che dovresti avere</span><b style="font-size:20px" id="prNetto"></b></div><span class="s12 mut">Lo calcola l'app, non si può modificare.</span></div>
+    <div class="card"><div class="row sp"><span class="b8">Contanti che dovresti avere nel cassettone</span><b style="font-size:20px;white-space:nowrap" id="prNetto"></b></div><span class="s13 b8" id="prFondo"></span><span class="s12 mut">Lo calcola l'app, non si può modificare.</span></div>
     <button class="btn" id="prSalva">Salva il pranzo</button>${corregge ? '<button class="btn g" style="background:#fff" data-go="cassa">Torna alle Chiusure</button>' : '<span class="s12 mut" style="padding:0 6px">Dopo il salvataggio non si può più cambiare.</span>'}`;
   contaPranzo();
 }
@@ -172,10 +180,15 @@ $('#v-pranzo').addEventListener('click', async e => {
   if ($('#prUT').value.trim() || $('#prUE').value.trim()) return toast('C\'è un\'uscita scritta ma non aggiunta', 1);
   const o = pranzoScritto(), sbagliato = BZ.concat('rider').find(k => o[k] == null && String(z[k] || '').trim()); if (sbagliato) return toast('Controlla gli importi: si scrivono così, 604,46', 1);
   if (o.incasso == null) return toast('Scrivi l\'incasso del pranzo', 1);
-  BZ.forEach(k => { if (o[k] == null) o[k] = 0; }); const g = prG(), corregge = !!prMod && puo('cassa'), c = contiGiorno(g, null, null, o, fattDel(g));
-  if (!confirm('Salvo il pranzo?\n\nIncasso ' + euro(o.incasso) + '\nBancomat ' + euro(o.bancomat) + '\nSumUp ' + euro(o.sumup) + '\nDeliveroo ' + euro(o.deliveroo) + '\nNon riscossi ' + euro(c.p.nonRiscossi) + '\nFatture ' + euro(c.p.fatture) + '\nVersati dal rider ' + (o.rider == null ? 'non scritto' : euro(o.rider)) + '\nUscite ' + euro(c.uscPranzo) + '\nContanti attesi ' + euro(c.nettoPranzo) + (c.nettoPranzo < 0 ? '\n\nATTENZIONE: i contanti sono sotto zero, controlla gli importi.' : '') + (corregge ? '' : '\n\nDopo non si può più cambiare.'))) return;
+  BZ.forEach(k => { if (o[k] == null) o[k] = 0; }); o.riderAtteso = riderAtteso(); const g = prG(), corregge = !!prMod && puo('cassa'), c = contiGiorno(g, null, null, o, fattDel(g));
+  if (!confirm('Salvo il pranzo?\n\nIncasso ' + euro(o.incasso) + '\nBancomat ' + euro(o.bancomat) + '\nSumUp ' + euro(o.sumup) + '\nDeliveroo ' + euro(o.deliveroo) + '\nNon riscossi ' + euro(c.p.nonRiscossi) + '\nFatture ' + euro(c.p.fatture) + '\nVersati dal rider ' + (o.rider == null ? 'non scritto' : euro(o.rider)) + (o.riderAtteso == null ? '' : ' (attesi ' + euro(o.riderAtteso) + ')') + '\nUscite ' + euro(c.uscPranzo) + '\nContanti nel cassettone ' + euro(c.nettoPranzo) + ', ' + fondoTesto(null) + (c.nettoPranzo < 0 ? '\n\nATTENZIONE: i contanti sono sotto zero, controlla gli importi.' : '') + (corregge ? '' : '\n\nDopo non si può più cambiare.'))) return;
   s.disabled = true; s.textContent = 'Salvo…';
   try { await entro(F.fs.setDoc(F.fs.doc(F.db, 'pranzo', g), Object.assign(o, { data: g, chi: corregge && pranzi[g] ? pranzi[g].chi : me.nome, agg: Date.now() }, corregge ? { corr: me.nome } : {}))); tic(true); toast('✓ Pranzo salvato'); try { localStorage.removeItem(chiaveBozza()); } catch (x) {} bozza = null; if (corregge) vai('cassa'); else renderPranzo(); scrollTo(0, 0); }
   catch (x) { console.log(x); if (x.message === 'rete') { bozza = null; renderPranzo(); return toast('Rete lenta: il pranzo parte appena torna la connessione', 1); } s.disabled = false; s.textContent = 'Salva il pranzo'; toast('Non salvato: riprova', 1); }
 });
 $('#v-pranzo').addEventListener('focusout', () => setTimeout(() => { if (prSospeso && !scrivendo('#v-pranzo')) { prSospeso = false; renderPranzo(); } }, 400));
+/** Fondo del cassettone (pranzo/_clienti) e contanti attesi dal rider (pranzo/_rider): li scrive lo script. */
+function ascoltaPranzo(on, fs, db) {
+  on(fs.doc(db, 'pranzo', '_clienti'), d => { pranzoFondo = d.exists() && typeof d.data().fondo === 'number' ? d.data().fondo : null; aggPranzo(); });
+  on(fs.doc(db, 'pranzo', '_rider'), d => { pranzoRider = d.exists() ? d.data() : null; aggPranzo(); });
+}
