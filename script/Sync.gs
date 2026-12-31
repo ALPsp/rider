@@ -1445,7 +1445,7 @@ function prezziUm_(u) { u = String(u || '').toUpperCase().replace(/[^A-Z]/g, '')
 /** Legge righe e prezzi dalla foto. sicuro = quantità × prezzo − sconto torna con l'importo scritto. */
 function prezziLeggiBolla_(base64) {
   const seg = hubLista_('segreti').app || {}; if (!seg.gemini) throw new Error('manca la chiave per leggere le foto');
-  const prompt = 'Foto di una bolla o fattura accompagnatoria di un fornitore di una pizzeria. Leggi le righe di merce. Rispondi solo JSON: {"righe":[{"cod":"codice articolo o vuoto","desc":"descrizione","um":"unità scritta","q":quantità,"prezzo":prezzo unitario scritto o null,"sconto":sconto percentuale totale o 0,"importo":importo della riga o null}]}. ' +
+  const prompt = 'Foto di una bolla o fattura accompagnatoria di un fornitore di una pizzeria. Leggi le righe di merce. Rispondi solo JSON: {"numero":"numero del documento o vuoto","data":"data del documento aaaa-mm-gg o vuoto","totale":totale del documento o null,"righe":[{"cod":"codice articolo o vuoto","desc":"descrizione","um":"unità scritta","q":quantità,"prezzo":prezzo unitario scritto o null,"sconto":sconto percentuale totale o 0,"importo":importo della riga o null}]}. ' +
     'Copia i numeri esattamente come sono scritti, senza calcolarli e senza inventarli: se un prezzo non c\'è o non si legge metti null. Usa il punto per i decimali. Ignora trasporto, CONAI, cauzioni, totali e IVA.';
   let ult = '';
   const mod = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
@@ -1455,7 +1455,8 @@ function prezziLeggiBolla_(base64) {
     if (r.getResponseCode() !== 200) { ult = mod[i] + ' ' + r.getResponseCode(); continue; }
     try {
       const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(function (x) { return !x.thought; }).map(function (x) { return x.text || ''; }).join('');
-      return prezziPulisci_(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).righe);
+      const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+      return { prezzi: prezziPulisci_(j.righe), doc: j };   // doc = tutto quello che c'è scritto, serve al registro
     } catch (e) { ult = mod[i] + ' ' + e; }
   }
   throw new Error('lettura non riuscita (' + ult + ')');
@@ -1521,12 +1522,16 @@ function prezziBolle_() {
   });
   // 2) bolle nuove
   const dal = Number(pr.getProperty('bolle_t') || Date.now() - 864e5), ora = Date.now(), prove = JSON.parse(pr.getProperty('bolle_prove') || '{}'); let resta = 0, n = 0;
+  const reg = registroBolle_(), gia = {}; if (reg.getLastRow() > 1) reg.getRange(2, 15, reg.getLastRow() - 1, 1).getValues().forEach(function (x) { gia[x[0]] = 1; });
   fbCambiati_('bolle', dal - 120000).sort(function (a, b) { return a.agg - b.agg; }).forEach(function (b) {
-    if (b.fornitore === 'laura-catering' || !b.img || fat['bolla-' + b.id] || prove[b.id] >= 3) return;
+    const prezzi = b.fornitore !== 'laura-catering' && !fat['bolla-' + b.id];   // Laura: i prezzi arrivano dalle sue fatture, qui serve solo il registro
+    if (!b.img || (!prezzi && gia[b.id]) || prove[b.id] >= 3) return;
     if (n >= 3) { resta = resta || b.agg; return; } n++;
-    let righe;
-    try { righe = prezziLeggiBolla_(String(b.img).replace(/^data:[^,]*,/, '')); }
-    catch (e) { prove[b.id] = (prove[b.id] || 0) + 1; resta = resta || b.agg; console.log('Prezzi bolla ' + b.id + ': ' + e); return; }
+    let righe, doc;
+    try { const x = prezziLeggiBolla_(String(b.img).replace(/^data:[^,]*,/, '')); righe = x.prezzi; doc = x.doc; }
+    catch (e) { prove[b.id] = (prove[b.id] || 0) + 1; resta = resta || b.agg; console.log('Prezzi bolla ' + b.id + ': ' + e); if (prove[b.id] >= 3 && !gia[b.id]) registroScrivi_(reg, b, null); return; }
+    if (!gia[b.id]) { registroScrivi_(reg, b, doc); gia[b.id] = 1; }
+    if (!prezzi) return;
     const v = voci(b.fornitore), l = prezziConfronta_(righe, v, prezziListino_(ss, b.fornitore).prezzi, b.data), aum = l.filter(function (r) { return r.stato === 'aumento'; });
     const nf = (DB27_FORNITORI[Object.keys(DB27_FORNITORI).filter(function (t) { return DB27_FORNITORI[t][0] === b.fornitore; })[0]] || [])[1] || b.fornitore;
     db27Commit_([['fatture/bolla-' + b.id, { fornitore: b.fornitore, nomeFornitore: nf, bolla: b.id, nome: 'Bolla ' + nf, data: b.data, url: '', righe: l, aumenti: aum.length, decisioni: {} }], ['prezzi/' + chiave(b.fornitore), { fornitore: b.fornitore, voci: v }]]);
@@ -1535,6 +1540,29 @@ function prezziBolle_() {
     });
   });
   pr.setProperty('bolle_prove', JSON.stringify(prove)); pr.setProperty('bolle_t', String(resta || ora));
+}
+/** REGISTRO BOLLE (Foglio "Registro bolle ALP HUB", cartella privata "ALP HUB – Report"): una riga per ogni articolo scritto in bolla. Lo legge il controllo di fine mese bolle contro fatture. */
+function registroBolle_() {
+  const pr = PropertiesService.getScriptProperties(); let ss = null;
+  try { ss = SpreadsheetApp.openById(pr.getProperty('registro_bolle')); } catch (e) { if (pr.getProperty('registro_bolle')) throw e; }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Registro bolle ALP HUB'); pr.setProperty('registro_bolle', ss.getId());
+    try { DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(pr.getProperty('hub_report'))); } catch (e) { console.log('Registro bolle: ' + e); }
+    ss.getSheets()[0].setName('Bolle').appendRow(['Arrivo', 'Fornitore', 'N. documento', 'Data documento', 'Codice', 'Descrizione', 'UM', 'Quantità', 'Prezzo', 'Sconto %', 'Importo', 'Totale documento', 'Caricata da', 'Differenze e segnalazioni', 'ID bolla']);
+    ss.getSheets()[0].setFrozenRows(1); ss.getSheets()[0].getRange('A:G').setNumberFormat('@'); ss.getSheets()[0].getRange('A1:O1').setFontWeight('bold');
+  }
+  return ss.getSheetByName('Bolle');
+}
+function registroScrivi_(sh, b, doc) {
+  const n = function (x) { if (typeof x === 'string') x = x.replace(',', '.'); return x === null || x === undefined || x === '' || isNaN(Number(x)) ? '' : Number(x); }, t = function (x) { return String(x || '').slice(0, 300); };
+  const nf = (DB27_FORNITORI[Object.keys(DB27_FORNITORI).filter(function (k) { return DB27_FORNITORI[k][0] === b.fornitore; })[0]] || [])[1] || b.fornitore;
+  const dif = (b.differenze || []).concat(b.segnalazione ? ['SEGNALAZIONE: ' + b.segnalazione] : []).join(' · ').slice(0, 2000), d = doc || {};
+  // foto non letta: restano le righe lette dal telefono, se ci sono
+  let righe = (d.righe || []).filter(function (x) { return x && x.desc && !/\bCONAI\b/i.test(x.desc); });
+  if (!righe.length) righe = (b.righe || []).map(function (x) { return { desc: x.d, um: x.um, q: x.q }; });
+  if (!righe.length) righe = [{ desc: 'FOTO NON LETTA: guardarla in ALP HUB' }];
+  const v = righe.map(function (x) { return [t(b.data), nf, t(d.numero), t(d.data), t(x.cod), t(x.desc), t(x.um), n(x.q), n(x.prezzo), n(x.sconto), n(x.importo), n(d.totale), t(b.caricataDa), dif, b.id]; });
+  const da = sh.getLastRow() + 1; sh.getRange(da, 1, v.length, 7).setNumberFormat('@'); sh.getRange(da, 1, v.length, 15).setValues(v);
 }
 function prezziLeggiLaura_(t) {
   t = String(t).replace(/\r/g, '').replace(/\n+/g, ' ');
