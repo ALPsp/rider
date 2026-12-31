@@ -36,7 +36,7 @@ service cloud.firestore {
     match /hub/{doc} { allow read: if hub(); }
 
     match /config/{d} { allow read: if dentro(); }
-    match /segreti/{d} { allow read: if dentro() || (d == 'app' && puo('arr', haRuolo('responsabile'))); allow write: if hub(); }   // arr: l'hub usa la lettura foto (arrivo merce)
+    match /segreti/{d} { allow read: if dentro() || (d == 'app' && (puo('arr', haRuolo('responsabile')) || puo('cassaS', false) || puo('cassa', false))); allow write: if hub(); }   // arr: l'hub usa la lettura foto (arrivo merce)
 
     match /consegne/{id} {
       allow read: if hub() || (rider() && (resource.data.rider == io() || scambioPerMe(id)));
@@ -103,7 +103,7 @@ service cloud.firestore {
       allow read: if staff() && (nome == chi() || andrea());
       allow delete: if andrea() && nome != '_STAFF';
       allow create, update: if andrea() && nome != '_STAFF' && nome != 'Andrea Colnago'
-        && request.resource.data.keys().hasOnly(['timbra', 'sett', 'mans', 'form', 'bach', 'cons', 'arr', 'ord', 'squa', 'cassa', 'prod', 'guarda'])
+        && request.resource.data.keys().hasOnly(['timbra', 'sett', 'mans', 'form', 'bach', 'cons', 'arr', 'ord', 'squa', 'cassa', 'cassaS', 'prod', 'guarda'])
         && request.resource.data.values().hasOnly([true, false]);
     }
 
@@ -228,5 +228,38 @@ service cloud.firestore {
     match /report/{id} { allow read: if tit() || (id == 'cassa' && puo('cassa', false)); }
     // cassa: i contanti contati da Andrea e Meris, giorno per giorno (id = aaaa-mm-gg)
     match /cassa/{d} { allow read: if puo('cassa', false); allow write: if scrive() && puo('cassa', false); }
+    // incasso del pranzo (id = aaaa-mm-gg): lo scrive una volta sola chi ha il blocco cassaS, per il giorno stesso; lo correggono solo i titolari. _clienti = nomi dei clienti a fattura (script)
+    function cassiere() { return staff() && puo('cassaS', false); }
+    function eOggi(g) { return g.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && request.time > timestamp.date(int(g.split('-')[0]), int(g.split('-')[1]), int(g.split('-')[2])) - duration.value(2, 'h')
+      && request.time < timestamp.date(int(g.split('-')[0]), int(g.split('-')[1]), int(g.split('-')[2])) + duration.value(24, 'h'); }
+    function pranzoChiuso(g) { return exists(/databases/$(db)/documents/pranzo/$(g)); }
+    match /pranzo/{g} {
+      allow get: if puo('cassa', false) || (cassiere() && (g == '_clienti' || eOggi(g)));
+      allow list: if puo('cassa', false);
+      allow create: if scrive() && (puo('cassa', false) || (cassiere() && eOggi(g) && request.resource.data.data == g && request.resource.data.chi == chi()
+        && request.resource.data.keys().hasOnly(['data', 'chi', 'agg', 'incasso', 'bancomat', 'sumup', 'deliveroo', 'nr', 'uscite'])
+        && request.resource.data.incasso is number && request.resource.data.bancomat is number && request.resource.data.sumup is number && request.resource.data.deliveroo is number
+        && request.resource.data.nr is list && request.resource.data.nr.size() <= 60 && request.resource.data.uscite is list && request.resource.data.uscite.size() <= 60));
+      allow update, delete: if scrive() && puo('cassa', false);
+    }
+    // fatture emesse ai clienti: senza la foto (fotoFatture, stesso id) non si accettano; i cassieri vedono e toccano solo quelle del pranzo di oggi, finché il pranzo non è salvato
+    match /fattureEmesse/{id} {
+      allow read: if puo('cassa', false) || (cassiere() && resource.data.turno == 'pranzo' && eOggi(resource.data.data));
+      allow create: if scrive() && exists(/databases/$(db)/documents/fotoFatture/$(id))
+        && request.resource.data.keys().hasOnly(['data', 'turno', 'tipo', 'n', 'c', 'e', 'chi', 'agg']) && request.resource.data.chi == chi()
+        && request.resource.data.tipo in ['giorno', 'fineMese'] && request.resource.data.turno in ['pranzo', 'cena']
+        && request.resource.data.n is string && request.resource.data.n.matches('^[0-9]{1,6}$') && request.resource.data.c is string && request.resource.data.c.size() > 0 && request.resource.data.c.size() <= 80
+        && request.resource.data.e is number && request.resource.data.e > 0
+        && (puo('cassa', false) || (cassiere() && request.resource.data.turno == 'pranzo' && eOggi(request.resource.data.data) && !pranzoChiuso(request.resource.data.data)));
+      allow update: if scrive() && puo('cassa', false);
+      allow delete: if scrive() && (puo('cassa', false) || (cassiere() && resource.data.chi == chi() && !pranzoChiuso(resource.data.data)));
+    }
+    match /fotoFatture/{id} {
+      allow read: if puo('cassa', false) || (cassiere() && resource.data.nome == chi());
+      allow create, update: if scrive() && (puo('cassa', false) || cassiere()) && !exists(/databases/$(db)/documents/fattureEmesse/$(id))
+        && request.resource.data.keys().hasOnly(['data', 'nome', 'img']) && request.resource.data.nome == chi() && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow delete: if scrive() && (puo('cassa', false) || (cassiere() && resource.data.nome == chi() && !exists(/databases/$(db)/documents/fattureEmesse/$(id))));
+    }
   }
 }

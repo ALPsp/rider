@@ -193,6 +193,8 @@
         : tipo === 'merce'
         ? 'Foto di merce appena consegnata da un fornitore a una pizzeria (scatoloni, sacchi, confezioni, vaschette). Questo è l\'elenco di quello che era stato ordinato, con un numero davanti: ' +
           (elenco || []).map((x, i) => i + ') ' + x).join('; ') + '. Per ogni articolo dell\'elenco che vedi nella foto indica quante confezioni conti. Rispondi solo JSON: {"trovati":[{"i":numero dell\'elenco,"q":confezioni contate}],"altri":["prodotti visibili che non sono nell\'elenco"]}. Se non sei sicuro di un articolo non metterlo.'
+        : tipo === 'fattura'
+        ? 'Foto di una FATTURA emessa dalla pizzeria Amo la Pizza a un suo cliente. Rispondi solo JSON: {"numero":"numero della fattura, solo le cifre prima di eventuali barre","cliente":"nome o ragione sociale del CLIENTE a cui è intestata, non Amo la Pizza e non Andrea Colnago","totale":totale della fattura IVA compresa, con il punto per i decimali}. Copia i dati come sono scritti, senza inventarli: quello che non si legge = "".'
         : tipo === 'km'
         ? 'Foto del cruscotto di uno scooter o di un furgone. Leggi il CONTACHILOMETRI TOTALE (il numero più grande, non il parziale/trip). Rispondi solo JSON: {"km": numero intero oppure null}'
         : 'Foto di una COMANDA della pizzeria Amo la Pizza (San Paolo d\'Argon, BG). Lo scontrino fiscale può esserci accanto oppure NO: se manca, leggi tutto dalla sola comanda (la comanda riporta anche prezzi e "Totale"). Estrai i dati e rispondi solo JSON con queste chiavi: ' +

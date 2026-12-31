@@ -72,6 +72,15 @@ quando si passa al database, quel Foglio diventa la copia di backup.
 | `giacenze/{articoloId}` | quantità in casa, ultimo aggiornamento | T | script, T |
 | `movimenti/{id}` | articolo, tipo (carico da bolla / scarico da vendita tramite ricetta / inventario / scarto), quantità, riferimento, chi, quando | T | script, T, R (inventario e scarto) |
 
+## 6b. Chiusure (dal 2027)
+
+| Raccolta | Cosa contiene | Legge | Scrive |
+|---|---|---|---|
+| `pranzo/{data}` | incasso del pranzo, non riscossi, uscite; `_clienti` = nomi per la tendina | T; chi ha `cassaS` solo oggi | `cassaS` una volta sola; T corregge; `_clienti` script |
+| `cassa/{data}` | chiusura di Andrea e Meris, scelte del confronto | T | T |
+| `fattureEmesse/{id}` | numero, cliente, totale, giorno, `drive` = link alla copia | T; `cassaS` quelle del pranzo di oggi | come `pranzo`; serve la foto con lo stesso id |
+| `fotoFatture/{id}` | foto della fattura | T, chi l'ha fatta | T, `cassaS` |
+
 ## 7. Vendite e clienti *(predisposte, per cassa iPad e app clienti)*
 
 | Raccolta | Cosa contiene | Legge | Scrive |

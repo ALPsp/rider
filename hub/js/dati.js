@@ -22,7 +22,14 @@ function ascolta() {
   if (me.r === 'titolare') on(fs.doc(db, 'report', 'ultimo'), d => { const r = d.exists() ? d.data() : null; $('#repH').innerHTML = r ? r.html : '<span class="s13 mut">Il primo report arriva lunedì alle 7.</span>'; if (r) $('#repN').textContent = dataIt(r.da) + ' – ' + dataIt(r.a); });
   if (me.r === 'titolare') on(fs.collection(db, 'fatture'), s => { fatture = {}; s.forEach(d => { fatture[d.id] = Object.assign({ id: d.id }, d.data()); }); renderPrezzi(); });
   if (me.nome === ANDREA && me.r === 'titolare') on(fs.collection(db, 'permessi'), s => { permD = {}; permS = []; s.forEach(d => { if (d.id === '_STAFF') { try { permS = JSON.parse(d.data().l); } catch (e) {} } else permD[d.id] = d.data(); }); renderPermessi(); });
-  if (puo('cassa')) { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; renderCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); renderCassa(); }); }
+  if (puo('cassa')) { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; aggCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); aggCassa(); });
+    const d0 = new Date(); d0.setDate(d0.getDate() - 45); const dal = [ymd(d0), DA_2027].sort()[1];
+    on(q('pranzo', fs.where('data', '>=', dal)), s => { pranzi = {}; s.forEach(d => { pranzi[d.id] = d.data(); }); pranzoLetto = true; pranzoOggi = pranzi[oggi()] || null; pranzoAttesa = false; pranzoClienti = nrClienti(); aggCassa(); aggPranzo(); });
+    on(q('fattureEmesse', fs.where('data', '>=', dal)), s => { fattEm = {}; s.forEach(d => { fattEm[d.id] = Object.assign({ id: d.id }, d.data()); }); aggCassa(); aggPranzo(); }); }
+  else if (puo('cassaS')) {
+    stop.push(fs.onSnapshot(fs.doc(db, 'pranzo', oggi()), { includeMetadataChanges: true }, d => { pranzoLetto = true; pranzoOggi = d.exists() ? d.data() : null; pranzoAttesa = d.metadata.hasPendingWrites; aggPranzo(); }, e => console.log(e)));
+    on(fs.doc(db, 'pranzo', '_clienti'), d => { pranzoClienti = d.exists() ? d.data().nomi || [] : []; aggPranzo(); });
+    on(q('fattureEmesse', fs.where('data', '==', oggi()), fs.where('turno', '==', 'pranzo')), s => { fattEm = {}; s.forEach(d => { fattEm[d.id] = Object.assign({ id: d.id }, d.data()); }); aggPranzo(); }); }
   if (me.r === 'titolare') { const da = new Date(); da.setDate(da.getDate() - 14); on(q('ordiniFornitori', fs.where('data', '>=', ymd(da))), s => { ordTutti = {}; s.forEach(d => { ordTutti[d.id] = Object.assign({ id: d.id }, d.data()); }); renderArrivi(); }); }
   if (puo('squa')) {
     on(q('timbrature', fs.where('data', '==', oggi())), s => { tutteTimbr = s.docs.map(d => d.data()).sort((a, b) => a.ms - b.ms); renderGestione(); });
@@ -77,9 +84,11 @@ function vai(v) {
   if (VISTE[v] && !VISTE[v]()) v = 'oggi';
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
-  $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Chiusure', permessi: 'Permessi app' }[v] || '';
+  $('#titolo').textContent = { oggi: 'Ciao ' + me.nome.split(' ')[0], mansioni: 'Mansioni di oggi', turni: 'Turni', bacheca: 'Bacheca', gestione: me.r === 'titolare' ? 'Gestione' : 'Squadra', profilo: 'Profilo', merce: 'Fornitori', cassa: 'Chiusure', pranzo: 'Incasso pranzo', permessi: 'Permessi app' }[v] || '';
   if (v === 'permessi') renderPermessi();
+  if (v !== 'pranzo') prMod = '';
   if (v === 'cassa') renderCassa();
+  if (v === 'pranzo') renderPranzo();
   if (v === 'profilo') profilo();
   if (v === 'bacheca') renderBacheca();
   if (v === 'gestione') { avviaVerifica(); if (window.Verifica) Verifica.disegna(); }

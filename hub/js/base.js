@@ -35,9 +35,9 @@ const soloLettura = x => {
   ['setDoc', 'addDoc', 'updateDoc', 'deleteDoc'].forEach(n => { fs[n] = (r, ...a) => guarda() && !/^push\//.test(r.path || '') && !(n === 'updateDoc' && /^messaggi\//.test(r.path || '')) ? Promise.reject(new Error('solo guardare')) : x.fs[n](r, ...a); });
   return Object.assign({}, x, { fs });
 };
-const ANDREA = LOCALE.proprietario, VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
+const ANDREA = LOCALE.proprietario, VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), pranzo: () => puo('cassaS') || (puo('cassa') && !!prMod), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
 function applicaPermessi() {
-  if (!puo('cassa')) { cassaRep = null; cassaConte = {}; } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
+  if (!puo('cassa')) { cassaRep = null; cassaConte = {}; pranzi = {}; if (!puo('cassaS')) { fattEm = {}; pranzoOggi = null; } } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
   const v = ($$('.view').find(x => x.classList.contains('on')) || { id: 'v-oggi' }).id.slice(2);
   disegnaNav(); if (VISTE[v] && !VISTE[v]()) vai('oggi'); else $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.go === v));
   render();

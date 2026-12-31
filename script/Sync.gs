@@ -674,6 +674,7 @@ function hubPromemoria() {
   if (!hubSS_()) return;
   try { hubAvvisiRichieste_(); hubBancaOre_(); hubAvvisiMessaggi_(); } catch (e) { console.log('Richieste/messaggi: ' + e); }
   try { hubAvvisiMerce_(); } catch (e) { console.log('Arrivo merce: ' + e); }
+  try { hubAvvisiPranzo_(m); } catch (e) { console.log('Pranzo: ' + e); }
   if (m < 9 * 60 + 30) return;
   const oggi = data_(now), c = CacheService.getScriptCache(), kt = 'hp2_' + oggi;
   let turni = c.get(kt) ? JSON.parse(c.get(kt)) : null;
@@ -1007,6 +1008,9 @@ function hubCassa_() {
     if (z && z.nonRiscosso != null) metti(8, z.nonRiscosso);          // non riscossi: tolti dai contanti attesi
     if (c && typeof c.contati === 'number' && Math.abs(Number(v[i][13] || 0) - c.contati) > 0.004 && !fx[i][13]) { sh.getRange(i + 1, 14).setValue(c.contati); v[i][13] = c.contati; }
   }
+  // dal 2027: pranzo, chiusure e fatture scritti nell'app → Foglio
+  SpreadsheetApp.flush();
+  try { chiusureNelFoglio_(SpreadsheetApp.openById(CASSA_2027), zr, su, app); } catch (e) { console.log('Chiusure nel Foglio: ' + (e && e.stack || e)); }
   SpreadsheetApp.flush();
   const v27 = sh.getDataRange().getValues();
   for (let i = 1; i < v27.length; i++) {
@@ -1032,7 +1036,130 @@ function hubCassa_() {
   }
   const cl = SpreadsheetApp.openById(CASSA_2027).getSheetByName('Clienti a fattura');
   const clienti = cl ? cl.getDataRange().getValues().slice(1).map(function (r) { return String(r[0]).trim(); }).filter(String) : [];
+  const nomiNr = clienti.slice(); ((app._clienti || {}).nomi || []).forEach(function (n) { if (!nomiNr.some(function (x) { return x.toLowerCase() === String(n).toLowerCase(); })) nomiNr.push(n); });
+  const cc = CacheService.getScriptCache(), firmaNr = JSON.stringify(nomiNr); if (cc.get('nr_nomi') !== firmaNr) { db27Commit_([['pranzo/_clienti', { nomi: nomiNr }]]); cc.put('nr_nomi', firmaNr, 21600); }      // elenco per la maschera del pranzo
   db27Commit_([['report/cassa', { giorni: giorni, clienti: clienti, fonte: 'CHIUSURA 2027 (+ archivio 2026 in sola lettura)' }]]);
+}
+
+/* ---------- CHIUSURE DAL 2027: dall'app al Foglio "MODULO CHIUSURA 2027" (schede Modulo, Confronto, Chiusura) ----------
+   L'app scrive pranzo/<giorno>, cassa/<giorno>, fattureEmesse, fotoFatture. Qui si copiano nelle caselle senza formula; le formule del Foglio fanno i conti.
+   contiGiorno: copia uguale in hub/js/pranzo.js (se si cambia una, cambiare anche l'altra). */
+const CONTI_VOCI = ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'];
+function contiGiorno(giorno, auto, mio, pr, fatt) {
+  const r2 = function (x) { return Math.round((x + Number.EPSILON) * 100) / 100; }, num = function (x) { return typeof x === 'number' && !isNaN(x) ? x : null; };
+  const som = function (l) { return r2((l || []).reduce(function (a, x) { return a + (Number(x.e) || 0); }, 0)); };
+  mio = mio || {}; fatt = fatt || [];
+  const domenica = new Date(giorno + 'T12:00:00Z').getUTCDay() === 0, delGiorno = fatt.filter(function (f) { return f.tipo !== 'fineMese'; });
+  const nr = (pr && pr.nr || []).concat(mio.nrSera || []);
+  const m = { incasso: num(mio.incasso), bancomat: num(mio.bancomat), sumup: num(mio.sumup), deliveroo: num(mio.deliveroo), nonRiscossi: mio.salvata ? som(nr) : null, fatture: mio.salvata ? som(delGiorno) : null };
+  const p = pr ? { incasso: num(pr.incasso) || 0, bancomat: num(pr.bancomat) || 0, sumup: num(pr.sumup) || 0, deliveroo: num(pr.deliveroo) || 0, nonRiscossi: som(pr.nr), fatture: som(delGiorno.filter(function (f) { return f.turno === 'pranzo'; })) } : null;
+  const o = { m: m, p: p, v: {}, cena: {}, diff: [], aperte: 0, nr: nr, domenica: domenica, mancaPranzo: !pr && !domenica, avvisi: [] }, scelte = mio.scelte || {};
+  CONTI_VOCI.forEach(function (k) {
+    const a = auto ? num(auto[k]) : null, x = m[k];
+    o.v[k] = x != null && (a == null || scelte[k] === 'mio') ? x : a;
+    if (a != null && x != null) { const d = r2(x - a), da = Math.abs(d) > 0.004; o.diff.push({ k: k, mio: x, auto: a, d: d, scelta: scelte[k] || '' }); if (da && !scelte[k]) o.aperte++; }
+  });
+  o.uscPranzo = pr ? som(pr.uscite) : 0; o.uscSera = som(mio.uscite); o.uscite = r2(o.uscPranzo + o.uscSera);
+  o.fineMese = som(fatt.filter(function (f) { return f.tipo === 'fineMese'; }));
+  const netto = function (x, u) { return r2((x.incasso || 0) - (x.bancomat || 0) - (x.sumup || 0) - (x.deliveroo || 0) - (x.nonRiscossi || 0) - u); };
+  o.nettoPranzo = p ? netto(p, o.uscPranzo) : null;
+  o.attesi = o.v.incasso == null ? null : netto(o.v, o.uscite);
+  if (!o.mancaPranzo && o.v.incasso != null) CONTI_VOCI.forEach(function (k) { o.cena[k] = r2((o.v[k] || 0) - (p ? p[k] : 0)); });
+  const cs = [num(mio.dx), num(mio.sx), num(mio.k1)]; o.casse = cs.every(function (x) { return x == null; }) ? null : r2(cs.reduce(function (a, x) { return a + (x || 0); }, 0));
+  o.diffCasse = o.casse == null || o.v.incasso == null ? null : r2(o.casse - (o.v.incasso - (o.v.fatture || 0)));
+  o.diffContanti = num(mio.contati) == null || o.attesi == null ? null : r2(mio.contati - o.attesi);
+  // incongruenze del pranzo
+  const NOMI = { incasso: 'incasso', bancomat: 'bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo', nonRiscossi: 'non riscossi', fatture: 'fatture' };
+  if (p && o.nettoPranzo < -0.004) o.avvisi.push('Pranzo: i contanti vengono sotto zero, un importo è sbagliato');
+  if (p && auto) CONTI_VOCI.forEach(function (k) { if (num(auto[k]) != null && p[k] - auto[k] > 0.004) o.avvisi.push('Pranzo: ' + NOMI[k] + ' più alto del totale del giorno'); });
+  const visti = {}; fatt.forEach(function (f) { const n = String(f.n || '').trim(); if (!n) return; if (visti[n]) o.avvisi.push('Fattura ' + n + ' caricata due volte'); visti[n] = 1; });
+  const nz = auto && String(auto.fattureNum || '').match(/^(\d+)(?:\D+(\d+))?$/);
+  if (nz && Number(auto.fattureN) > 0) { const manca = []; for (let i = Number(nz[1]); i <= Number(nz[2] || nz[1]) && manca.length < 20; i++) if (!visti[i]) manca.push(i); if (manca.length) o.avvisi.push((manca.length === 1 ? 'Manca la foto della fattura ' : 'Mancano le foto delle fatture ') + manca.join(', ')); }
+  return o;
+}
+const CH_DAL = '2027-01-01', CH_TITOLARI = ['Andrea Colnago', 'Meris Bertuletti'];
+/** Documenti di una raccolta con campo "data" da un giorno in poi. */
+function fbDal_(coll, giorno) {
+  const q = { structuredQuery: { from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: giorno } } } } };
+  const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents:runQuery', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify(q) });
+  if (r.getResponseCode() >= 300) throw new Error('Firebase ' + coll + ': ' + r.getContentText().slice(0, 200));
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    const o = {}; Object.keys(x.document.fields || {}).forEach(function (k) { o[k] = fbVal_(x.document.fields[k]); }); o.id = x.document.name.split('/').pop(); return o; });
+}
+/** Dentro hubCassa_, ogni 15 minuti. Di solito guarda gli ultimi 10 giorni, una volta al giorno gli ultimi 45 (per le correzioni vecchie). */
+function chiusureNelFoglio_(ss, zr, su, app) {
+  const oggi = data_(new Date()), pr = PropertiesService.getScriptProperties(), lungo = pr.getProperty('ch_lungo') !== oggi;
+  if (oggi < CH_DAL) return;
+  let dal = data_(new Date(Date.now() - (lungo ? 45 : 10) * 864e5)); if (dal < CH_DAL) dal = CH_DAL;
+  const pranzi = {}; fbDal_('pranzo', dal).forEach(function (p) { pranzi[p.data] = p; });
+  const fatt = {}, tutte = fbDal_('fattureEmesse', dal); tutte.sort(function (a, b) { return a.agg - b.agg; }).forEach(function (f) { (fatt[f.data] = fatt[f.data] || []).push(f); });
+  const shC = ss.getSheetByName('Chiusura'), shM = ss.getSheetByName('Modulo'), shF = ss.getSheetByName('Confronto'); if (!shM || !shF) throw new Error('mancano le schede Modulo e Confronto');
+  const vC = shC.getDataRange().getValues(), fC = shC.getDataRange().getFormulas(), vM = shM.getDataRange().getValues(), vF = shF.getDataRange().getValues(), rM = {};
+  vM.forEach(function (r, i) { if (r[0] instanceof Date) rM[data_(r[0])] = i; });
+  const avvisati = JSON.parse(pr.getProperty('ch_avvisati') || '{}');
+  /** Scrive solo se il valore cambia e se la casella non ha una formula. col = numero di colonna da 1. */
+  const metti = function (sh, v, i, col, x) { const p = v[i][col - 1]; x = x == null ? '' : x; if (p === x || (typeof x === 'number' && typeof p === 'number' && Math.abs(p - x) < 0.004)) return; if (sh === shC && fC[i][col - 1]) return; sh.getRange(i + 1, col).setValue(x); v[i][col - 1] = x; };
+  const eur = function (x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; };
+  const nrTesto = function (l) { return (l || []).map(function (x) { return 'NR ' + x.c + ' ' + eur(x.e); }); }, ftTesto = function (l) { return l.map(function (f) { return (f.tipo === 'fineMese' ? 'FT FINE MESE N ' : 'FT N ') + f.n + ' ' + f.c + ' ' + eur(f.e); }); }, usTesto = function (l) { return (l || []).map(function (x) { return eur(x.e) + ' ' + x.t; }); };
+  for (let i = 1; i < vC.length; i++) {
+    if (!(vC[i][0] instanceof Date)) continue; const k = data_(vC[i][0]); if (k < dal || k > oggi) continue;
+    const c = vC[i], z = zr[k] || {}, p = pranzi[k] || null, m = app[k] || {}, ff = fatt[k] || [], iM = rM[k];
+    if (su[k] != null && c[4] !== '' && Math.abs(Number(c[6] || 0) - su[k]) > 0.004) metti(shC, vC, i, 7, su[k]);      // SumUp vero, anche se all'inizio c'era solo il POS rider di Z-Menù
+    if (iM == null || (!p && !m.salvata && !ff.length)) continue;
+    const n = function (x) { return typeof x === 'number' ? x : 0; };
+    const auto = c[4] === '' ? null : { incasso: n(c[4]), bancomat: n(c[5]), sumup: n(c[6]), deliveroo: n(c[7]), nonRiscossi: n(c[8]), fatture: n(c[9]), fattureN: z.fattureN, fattureNum: z.fattureNum };
+    const o = contiGiorno(k, auto, m, p, ff), delP = ff.filter(function (f) { return f.turno === 'pranzo'; }), delC = ff.filter(function (f) { return f.turno !== 'pranzo'; });
+    // scheda Modulo: solo le caselle senza formula
+    const mm = function (col, x) { metti(shM, vM, iM, col, x); };
+    ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
+    mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite)).join('  ') : '');
+    mm(23, nrTesto(m.nrSera).concat(ftTesto(delC), usTesto(m.uscite)).join('  '));
+    mm(34, o.fineMese || ''); mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
+    // scheda Confronto: i numeri di Andrea e Meris e la loro scelta
+    CONTI_VOCI.forEach(function (v, j) { metti(shF, vF, iM, 3 + j * 4, o.m[v]); metti(shF, vF, iM, 6 + j * 4, (m.scelte || {})[v] || ''); });
+    const sal = m.salvata ? Utilities.formatDate(new Date(m.salvata), 'Europe/Rome', 'dd/MM HH:mm') : ''; if (String(vF[iM][26]) !== sal) { shF.getRange(iM + 1, 27).setNumberFormat('@').setValue(sal); }
+    // scheda Chiusura: quello che prima si scriveva a mano
+    if (p) metti(shC, vC, i, 3, String(p.chi || '').split(' ')[0]);
+    if (p || m.salvata) { metti(shC, vC, i, 11, o.uscite); metti(shC, vC, i, 12, usTesto((p && p.uscite || []).concat(m.uscite || [])).join('  ')); metti(shC, vC, i, 21, nrTesto(o.nr).concat(ftTesto(ff)).join('  ')); }
+    if (m.salvata) { metti(shC, vC, i, 4, m.opCena || ''); metti(shC, vC, i, 16, m.dx); metti(shC, vC, i, 17, m.sx); metti(shC, vC, i, 18, m.k1); }
+    // chiusura fatta prima dell'arrivo del report: il confronto parte adesso, si avvisa solo se qualcosa non torna
+    if (auto && !avvisati[k]) {
+      avvisati[k] = 1; const cosa = (o.aperte ? [o.aperte === 1 ? '1 differenza' : o.aperte + ' differenze'] : []).concat(o.avvisi);
+      if (m.salvata && cosa.length) CH_TITOLARI.forEach(function (t) { try { hubPush_(t, 'Chiusura del ' + k.slice(8) + '/' + k.slice(5, 7) + ' da controllare', cosa.join('. ').slice(0, 200)); } catch (e) { console.log(e); } });
+    }
+  }
+  Object.keys(avvisati).forEach(function (k) { if (k < data_(new Date(Date.now() - 60 * 864e5))) delete avvisati[k]; });
+  pr.setProperty('ch_avvisati', JSON.stringify(avvisati)); if (lungo) pr.setProperty('ch_lungo', oggi);
+  try { fattureSuDrive_(tutte, oggi); } catch (e) { console.log('Fatture su Drive: ' + e); }
+}
+/** Il giorno dopo copia le foto delle fatture emesse su Drive: "ALP HUB – Fatture emesse"/anno/mese/"data Fattura numero cliente importo.jpg". Al massimo 15 per giro. */
+function fattureSuDrive_(l, oggi) {
+  l = l.filter(function (f) { return !f.drive && f.data < oggi; }).slice(0, 15); if (!l.length) return;
+  const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/', h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, pr = PropertiesService.getScriptProperties();
+  let rad = null; try { rad = DriveApp.getFolderById(pr.getProperty('ch_foto')); } catch (e) {}
+  if (!rad) { rad = DriveApp.createFolder('ALP HUB – Fatture emesse'); pr.setProperty('ch_foto', rad.getId()); }
+  const cart = function (p, n) { const it = p.getFoldersByName(n); return it.hasNext() ? it.next() : p.createFolder(n); };
+  l.forEach(function (f) {
+    try {
+      const r = UrlFetchApp.fetch(base + 'fotoFatture/' + f.id, { headers: h, muteHttpExceptions: true }); if (r.getResponseCode() >= 300) return;
+      const m = String(fbVal_((JSON.parse(r.getContentText()).fields || {}).img) || '').match(/^data:([^;]+);base64,(.*)$/); if (!m) return;
+      const nome = [f.data, f.tipo === 'fineMese' ? 'Fattura fine mese' : 'Fattura', f.n, String(f.c).replace(/[\\\/:*?"<>|]/g, ' ').trim(), Number(f.e).toFixed(2).replace('.', ',')].join(' ') + '.jpg';
+      const link = cart(cart(rad, f.data.slice(0, 4)), f.data.slice(0, 7)).createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nome)).getUrl();
+      UrlFetchApp.fetch(base + 'fattureEmesse/' + f.id + '?updateMask.fieldPaths=drive&currentDocument.exists=true', { method: 'patch', contentType: 'application/json', headers: h, muteHttpExceptions: true, payload: JSON.stringify({ fields: { drive: { stringValue: link } } }) });
+    } catch (e) { console.log('Fattura ' + f.id + ': ' + e); }
+  });
+}
+/** Ogni minuto (dentro hubPromemoria), dalle 11: quando un cassiere salva il pranzo avvisa Andrea e Meris. */
+function hubAvvisiPranzo_(m) {
+  if (m < 11 * 60) return;
+  const pr = PropertiesService.getScriptProperties(), ora = Date.now(), dal = Number(pr.getProperty('hub_pr_t') || ora) - 90000, c = CacheService.getScriptCache();
+  const nuovi = fbCambiati_('pranzo', dal); pr.setProperty('hub_pr_t', String(ora));
+  nuovi.forEach(function (p) {
+    if (p.corr || !p.data || c.get('hpr_' + p.data)) return; c.put('hpr_' + p.data, '1', 21600);
+    const o = contiGiorno(p.data, null, null, p, fbDal_('fattureEmesse', p.data).filter(function (f) { return f.data === p.data; })), eur = function (x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; };
+    CH_TITOLARI.forEach(function (t) { hubPush_(t, (o.avvisi.length ? '⚠️ ' : '') + 'Pranzo salvato da ' + String(p.chi).split(' ')[0], 'Incasso ' + eur(o.p.incasso) + ', contanti attesi ' + eur(o.nettoPranzo) + (o.avvisi.length ? '. ' + o.avvisi.join('. ') : '')); });
+  });
 }
 
 /** Legge i PDF "REPORT DEL GIORNO gg-mm-aaaa" di Z-Menù (cartella su Drive) degli ultimi 10 giorni. Ogni PDF si legge una volta sola. */
