@@ -91,7 +91,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
 - Fondi fissi: importi SOLO in Firebase `cassa/_fondi` ({voci:[{n,e}], nota}), mai nel codice o in questo file (repo pubblico).
 - Dal 2027 nessuno scrive nel Foglio (ora si chiama "MODULO CHIUSURA 2027"): tutto dall'app. `hub/js/pranzo.js` = maschera "Incasso pranzo" (blocco `cassaS`, una volta salvato lo cambiano solo i titolari), fatture con foto obbligatoria e `contiGiorno` (copia uguale in Sync.gs).
   `cassa.js` = chiusura di Andrea e Meris con confronto tra i loro numeri e quelli automatici; gli automatici si vedono solo dopo il salvataggio. Raccolte: `pranzo/<data>`, `cassa/<data>`, `fattureEmesse`, `fotoFatture`.
-  `chiusureNelFoglio_` riempie le schede Modulo (stesse colonne del 2026 + CONTROLLO), Confronto e Chiusura, solo nelle caselle senza formula. NON spostare le colonne di quelle schede. Corrispettivi e "Pranzo e cena" sono solo formule.
+  `chiusureNelFoglio_` riempie le schede Modulo (stesse colonne del 2026 + CONTROLLO), Confronto e Chiusura, solo nelle caselle senza formula. NON spostare le colonne di quelle schede. `pranzo.rider` = contanti versati dal rider nel cassettone (colonna AS di Modulo): solo controllo, non entra nei conti. Corrispettivi e "Pranzo e cena" sono solo formule.
   Da fare più avanti (Andrea): maschera della sera solo per caricare fatture e non riscossi, senza vedere incassi.
 - Riquadri di Chiusure e Gestione: classe `piega` + `data-piega`, testata `.testa` (si aprono e chiudono, il telefono ricorda). I riquadri nuovi vanno fatti così.
 - Parole di Andrea: "patty" o "pezzi di carne", mai "polpette"; la pagina Cassa si chiama "Chiusure".

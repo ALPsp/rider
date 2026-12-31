@@ -238,7 +238,8 @@ service cloud.firestore {
       allow get: if puo('cassa', false) || (cassiere() && (g == '_clienti' || eOggi(g)));
       allow list: if puo('cassa', false);
       allow create: if scrive() && (puo('cassa', false) || (cassiere() && eOggi(g) && request.resource.data.data == g && request.resource.data.chi == chi()
-        && request.resource.data.keys().hasOnly(['data', 'chi', 'agg', 'incasso', 'bancomat', 'sumup', 'deliveroo', 'nr', 'uscite'])
+        && request.resource.data.keys().hasOnly(['data', 'chi', 'agg', 'incasso', 'bancomat', 'sumup', 'deliveroo', 'nr', 'uscite', 'rider'])
+        && (request.resource.data.get('rider', null) == null || request.resource.data.rider is number)
         && request.resource.data.incasso is number && request.resource.data.bancomat is number && request.resource.data.sumup is number && request.resource.data.deliveroo is number
         && request.resource.data.nr is list && request.resource.data.nr.size() <= 60 && request.resource.data.uscite is list && request.resource.data.uscite.size() <= 60));
       allow update, delete: if scrive() && puo('cassa', false);

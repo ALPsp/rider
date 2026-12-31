@@ -124,13 +124,13 @@ const aggPranzo = () => { if (scrivendo('#v-pranzo')) prSospeso = true; else ren
 const BZ = ['incasso', 'bancomat', 'sumup', 'deliveroo'], chiaveBozza = () => 'hub_pranzo_' + prG() + '_' + me.nome;
 function prendiBozza() {
   const g = prG(); if (bozza && bozza.g === g) return bozza;
-  if (prMod && puo('cassa')) { const p = pranzi[g] || {}; bozza = { g, nr: (p.nr || []).slice(), uscite: (p.uscite || []).slice() }; BZ.forEach(k => { bozza[k] = perCampo(p[k]); }); return bozza; }
+  if (prMod && puo('cassa')) { const p = pranzi[g] || {}; bozza = { g, nr: (p.nr || []).slice(), uscite: (p.uscite || []).slice() }; BZ.concat('rider').forEach(k => { bozza[k] = perCampo(p[k]); }); return bozza; }
   try { bozza = JSON.parse(localStorage.getItem(chiaveBozza())); } catch (e) { bozza = null; }
   return bozza = Object.assign({ g, nr: [], uscite: [] }, bozza && bozza.g === g ? bozza : {});
 }
 function tieniBozza() { if (!prMod) try { localStorage.setItem(chiaveBozza(), JSON.stringify(bozza)); } catch (e) {} }
 /** I numeri scritti nella maschera, pronti per i conti e per il salvataggio. */
-function pranzoScritto() { const b = prendiBozza(), o = { nr: b.nr, uscite: b.uscite }; BZ.forEach(k => { o[k] = importo(b[k]); }); return o; }
+function pranzoScritto() { const b = prendiBozza(), o = { nr: b.nr, uscite: b.uscite }; BZ.concat('rider').forEach(k => { o[k] = importo(b[k]); }); return o; }       // rider = contanti versati dal rider nel cassettone: solo controllo, sono già dentro l'incasso
 function contaPranzo() {
   if (!$('#prNetto')) return; const o = pranzoScritto(), c = contiGiorno(prG(), null, null, o, fattDel(prG()));
   $('#prNetto').textContent = o.incasso == null ? '—' : euro(c.nettoPranzo); $('#prNetto').style.color = o.incasso != null && c.nettoPranzo < 0 ? 'var(--rosso)' : '';
@@ -146,7 +146,7 @@ function renderPranzo() {
   if (!corregge && pranzoOggi) {
     const p = pranzoOggi, c = contiGiorno(g, null, null, p, ff), N = { incasso: 'Incasso pranzo', bancomat: 'Bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo / bonifico' };
     w.innerHTML = `<div class="card" style="background:var(--lime2)"><h2>${pranzoAttesa ? 'Aspetto la rete' : '✓ Pranzo salvato'}</h2><span class="s13">${pranzoAttesa ? 'Il pranzo parte appena torna la connessione: tieni aperta l\'app.' : 'Non si può più cambiare. Se c\'è un errore dillo ad Andrea o Meris.'}</span></div>
-      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}<div class="li"><span class="b8">Contanti che dovresti avere</span><b>${euro(c.nettoPranzo)}</b></div></div>`;
+      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Contanti versati dal rider', p.rider], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}<div class="li"><span class="b8">Contanti che dovresti avere</span><b>${euro(c.nettoPranzo)}</b></div></div>`;
     return;
   }
   const z = prendiBozza(), campo = (k, t) => `<label>${t}<input data-pr="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(z[k] || '')}"></label>`;
@@ -155,6 +155,7 @@ function renderPranzo() {
     ${blocco('Non riscossi', z.nr, z.nr.map((x, i) => rigaVoce(x.c, x.e, `data-prx="nr${i}"`)).join('') + nuovaVoce('prN', 'Cliente', pranzoClienti, 'Aggiungi non riscosso'))}
     ${blocco('Fatture', f1, f1.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="giorno" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura</button>`)}
     ${blocco('Fatture fine mese', f2, f2.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="fineMese" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura di fine mese</button>`)}
+    <div class="card"><h2>Contanti versati dal rider</h2>${campo('rider', 'Quanto hai messo nel cassettone')}</div>
     ${blocco('Uscite', z.uscite, z.uscite.map((x, i) => rigaVoce(x.t, x.e, `data-prx="us${i}"`)).join('') + nuovaVoce('prU', 'Cosa', null, 'Aggiungi uscita'))}
     <div class="card"><div class="row sp"><span class="b8">Contanti che dovresti avere</span><b style="font-size:20px" id="prNetto"></b></div><span class="s12 mut">Lo calcola l'app, non si può modificare.</span></div>
     <button class="btn" id="prSalva">Salva il pranzo</button>${corregge ? '<button class="btn g" style="background:#fff" data-go="cassa">Torna alle Chiusure</button>' : '<span class="s12 mut" style="padding:0 6px">Dopo il salvataggio non si può più cambiare.</span>'}`;
@@ -169,10 +170,10 @@ $('#v-pranzo').addEventListener('click', async e => {
   const s = e.target.closest('#prSalva'); if (!s || !F) return;
   if ($('#prNT').value.trim() || $('#prNE').value.trim()) return toast('C\'è un non riscosso scritto ma non aggiunto', 1);
   if ($('#prUT').value.trim() || $('#prUE').value.trim()) return toast('C\'è un\'uscita scritta ma non aggiunta', 1);
-  const o = pranzoScritto(), sbagliato = BZ.find(k => o[k] == null && String(z[k] || '').trim()); if (sbagliato) return toast('Controlla gli importi: si scrivono così, 604,46', 1);
+  const o = pranzoScritto(), sbagliato = BZ.concat('rider').find(k => o[k] == null && String(z[k] || '').trim()); if (sbagliato) return toast('Controlla gli importi: si scrivono così, 604,46', 1);
   if (o.incasso == null) return toast('Scrivi l\'incasso del pranzo', 1);
   BZ.forEach(k => { if (o[k] == null) o[k] = 0; }); const g = prG(), corregge = !!prMod && puo('cassa'), c = contiGiorno(g, null, null, o, fattDel(g));
-  if (!confirm('Salvo il pranzo?\n\nIncasso ' + euro(o.incasso) + '\nBancomat ' + euro(o.bancomat) + '\nSumUp ' + euro(o.sumup) + '\nDeliveroo ' + euro(o.deliveroo) + '\nNon riscossi ' + euro(c.p.nonRiscossi) + '\nFatture ' + euro(c.p.fatture) + '\nUscite ' + euro(c.uscPranzo) + '\nContanti attesi ' + euro(c.nettoPranzo) + (c.nettoPranzo < 0 ? '\n\nATTENZIONE: i contanti sono sotto zero, controlla gli importi.' : '') + (corregge ? '' : '\n\nDopo non si può più cambiare.'))) return;
+  if (!confirm('Salvo il pranzo?\n\nIncasso ' + euro(o.incasso) + '\nBancomat ' + euro(o.bancomat) + '\nSumUp ' + euro(o.sumup) + '\nDeliveroo ' + euro(o.deliveroo) + '\nNon riscossi ' + euro(c.p.nonRiscossi) + '\nFatture ' + euro(c.p.fatture) + '\nVersati dal rider ' + (o.rider == null ? 'non scritto' : euro(o.rider)) + '\nUscite ' + euro(c.uscPranzo) + '\nContanti attesi ' + euro(c.nettoPranzo) + (c.nettoPranzo < 0 ? '\n\nATTENZIONE: i contanti sono sotto zero, controlla gli importi.' : '') + (corregge ? '' : '\n\nDopo non si può più cambiare.'))) return;
   s.disabled = true; s.textContent = 'Salvo…';
   try { await entro(F.fs.setDoc(F.fs.doc(F.db, 'pranzo', g), Object.assign(o, { data: g, chi: corregge && pranzi[g] ? pranzi[g].chi : me.nome, agg: Date.now() }, corregge ? { corr: me.nome } : {}))); tic(true); toast('✓ Pranzo salvato'); try { localStorage.removeItem(chiaveBozza()); } catch (x) {} bozza = null; if (corregge) vai('cassa'); else renderPranzo(); scrollTo(0, 0); }
   catch (x) { console.log(x); if (x.message === 'rete') { bozza = null; renderPranzo(); return toast('Rete lenta: il pranzo parte appena torna la connessione', 1); } s.disabled = false; s.textContent = 'Salva il pranzo'; toast('Non salvato: riprova', 1); }

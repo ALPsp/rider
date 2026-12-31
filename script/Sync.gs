@@ -1113,6 +1113,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     // scheda Modulo: solo le caselle senza formula
     const mm = function (col, x) { metti(shM, vM, iM, col, x); };
     ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
+    if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
     mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite)).join('  ') : '');
     mm(23, nrTesto(m.nrSera).concat(ftTesto(delC), usTesto(m.uscite)).join('  '));
     mm(34, o.fineMese || ''); mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
@@ -1158,7 +1159,7 @@ function hubAvvisiPranzo_(m) {
   nuovi.forEach(function (p) {
     if (p.corr || !p.data || c.get('hpr_' + p.data)) return; c.put('hpr_' + p.data, '1', 21600);
     const o = contiGiorno(p.data, null, null, p, fbDal_('fattureEmesse', p.data).filter(function (f) { return f.data === p.data; })), eur = function (x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; };
-    CH_TITOLARI.forEach(function (t) { hubPush_(t, (o.avvisi.length ? '⚠️ ' : '') + 'Pranzo salvato da ' + String(p.chi).split(' ')[0], 'Incasso ' + eur(o.p.incasso) + ', contanti attesi ' + eur(o.nettoPranzo) + (o.avvisi.length ? '. ' + o.avvisi.join('. ') : '')); });
+    CH_TITOLARI.forEach(function (t) { hubPush_(t, (o.avvisi.length ? '⚠️ ' : '') + 'Pranzo salvato da ' + String(p.chi).split(' ')[0], 'Incasso ' + eur(o.p.incasso) + ', contanti attesi ' + eur(o.nettoPranzo) + (typeof p.rider === 'number' ? ', versati dal rider ' + eur(p.rider) : '') + (o.avvisi.length ? '. ' + o.avvisi.join('. ') : '')); });
   });
 }
 
