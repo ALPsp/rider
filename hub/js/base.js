@@ -35,7 +35,7 @@ const soloLettura = x => {
   ['setDoc', 'addDoc', 'updateDoc', 'deleteDoc'].forEach(n => { fs[n] = (r, ...a) => guarda() && !/^push\//.test(r.path || '') && !(n === 'updateDoc' && /^messaggi\//.test(r.path || '')) ? Promise.reject(new Error('solo guardare')) : x.fs[n](r, ...a); });
   return Object.assign({}, x, { fs });
 };
-const ANDREA = LOCALE.proprietario, VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), pranzo: () => puo('cassaS') || (puo('cassa') && !guarda()), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
+const ANDREA = LOCALE.proprietario, VISTE = { mansioni: () => puo('mans'), turni: () => puo('sett'), bacheca: () => puo('bach'), gestione: () => puo('squa'), cassa: () => puo('cassa'), pranzo: () => (puo('cassaS') && diPranzo(me.nome, oggi())) || (puo('cassa') && !guarda()), merce: () => puo('arr') || puo('ord'), permessi: () => me.nome === ANDREA };
 function applicaPermessi() {
   if (!puo('cassa')) { cassaRep = null; cassaConte = {}; pranzi = {}; if (!puo('cassaS')) { fattEm = {}; pranzoOggi = null; pranzoRider = null; pranzoFondo = null; } } if (!puo('squa')) { tutteTimbr = []; tutteSpunte = {}; rAp = {}; } if (!puo('bach')) { msg = {}; msgMiei = {}; }
   const v = ($$('.view').find(x => x.classList.contains('on')) || { id: 'v-oggi' }).id.slice(2);

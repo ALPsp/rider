@@ -50,10 +50,13 @@ function turnoDi(nome, k) {
   p.sort((a, b) => a[0].localeCompare(b[0]));
   return { inizio: p[0][0], fine: p[p.length - 1][1], note: p.length > 1 ? p.map(x => x[0] + '–' + x[1]).join(' · ') : '' };
 }
+/** In turno a pranzo quel giorno (cambi confermati compresi): l'incasso del pranzo lo scrive solo chi c'è. */
+const diPranzo = (nome, k) => { const t = turnoDi(nome, k); return !!t && t.inizio < '15:00'; };
 function calcolaTurni() {
   if (!me) return; turni = {};
   const d = new Date(); d.setDate(d.getDate() - 1);
   for (let i = 0; i < 62; i++) { const k = ymd(d), t = turnoDi(me.nome, k); if (t) turni[k] = t; d.setDate(d.getDate() + 1); }
+  $('#pranzoBtn').classList.toggle('hide', !VISTE.pranzo());      // il pulsante del pranzo dipende dal turno di oggi, che arriva dopo la barra
   render();
 }
 

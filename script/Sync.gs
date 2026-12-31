@@ -1097,7 +1097,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
   let dal = data_(new Date(Date.now() - (lungo ? 45 : 10) * 864e5)); if (dal < CH_DAL) dal = CH_DAL;
   const pranzi = {}; fbDal_('pranzo', dal).forEach(function (p) { pranzi[p.data] = p; });
   const fatt = {}, tutte = fbDal_('fattureEmesse', dal); tutte.sort(function (a, b) { return a.agg - b.agg; }).forEach(function (f) { (fatt[f.data] = fatt[f.data] || []).push(f); });
-  const shC = ss.getSheetByName('Chiusura'), shM = ss.getSheetByName('Modulo'), shF = ss.getSheetByName('Confronto'); if (!shM || !shF) throw new Error('mancano le schede Modulo e Confronto');
+  const shC = ss.getSheetByName('Chiusura'), shM = ss.getSheetByName('Foglio chiusura') || ss.getSheetByName('Modulo'), shF = ss.getSheetByName('Confronto'); if (!shM || !shF) throw new Error('mancano le schede Modulo e Confronto');
   const vC = shC.getDataRange().getValues(), fC = shC.getDataRange().getFormulas(), vM = shM.getDataRange().getValues(), vF = shF.getDataRange().getValues(), rM = {};
   vM.forEach(function (r, i) { if (r[0] instanceof Date) rM[data_(r[0])] = i; });
   const avvisati = JSON.parse(pr.getProperty('ch_avvisati') || '{}');
@@ -1118,7 +1118,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     const mm = function (col, x) { metti(shM, vM, iM, col, x); };
     ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
     if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : ''); if (vM[iM].length > 45) mm(46, p && typeof p.riderAtteso === 'number' ? p.riderAtteso : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
-    mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite)).join('  ') : '');
+    mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite), p.note ? [p.note] : []).join('  ') : '');
     mm(23, nrTesto(m.nrSera).concat(ftTesto(delC), usTesto(m.uscite)).join('  '));
     mm(34, o.fineMese || ''); mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
     // scheda Confronto: i numeri di Andrea e Meris e la loro scelta
@@ -1137,11 +1137,14 @@ function chiusureNelFoglio_(ss, zr, su, app) {
   }
   Object.keys(avvisati).forEach(function (k) { if (k < data_(new Date(Date.now() - 60 * 864e5))) delete avvisati[k]; });
   pr.setProperty('ch_avvisati', JSON.stringify(avvisati)); if (lungo) pr.setProperty('ch_lungo', oggi);
-  try { fattureSuDrive_(tutte, oggi); } catch (e) { console.log('Fatture su Drive: ' + e); }
+  try { fattureSuDrive_(tutte, oggi, pranzi); } catch (e) { console.log('Fatture su Drive: ' + e); }
 }
 /** Il giorno dopo copia le foto delle fatture emesse su Drive: "ALP HUB – Fatture emesse"/anno/mese/"data Fattura numero cliente importo.jpg". Al massimo 15 per giro. */
-function fattureSuDrive_(l, oggi) {
-  l = l.filter(function (f) { return !f.drive && f.data < oggi; }).slice(0, 15); if (!l.length) return;
+function fattureSuDrive_(l, oggi, pranzi) {
+  l = l.filter(function (f) { return !f.drive && f.data < oggi; }).slice(0, 15);
+  // non riscossi del pranzo con la foto dello scontrino: pranzo/<giorno>.nr[].f = fotoFatture/<id>; fatto = pranzo/<giorno>.nrDrive
+  const nr = Object.keys(pranzi || {}).map(function (k) { return pranzi[k]; }).filter(function (p) { return p.data < oggi && !p.nrDrive && (p.nr || []).some(function (x) { return x.f; }); }).slice(0, 5);
+  if (!l.length && !nr.length) return;
   const base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/', h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, pr = PropertiesService.getScriptProperties();
   let rad = null; try { rad = DriveApp.getFolderById(pr.getProperty('ch_foto')); } catch (e) {}
   if (!rad) { rad = DriveApp.createFolder('ALP HUB – Fatture emesse'); pr.setProperty('ch_foto', rad.getId()); }
@@ -1154,6 +1157,17 @@ function fattureSuDrive_(l, oggi) {
       const link = cart(cart(rad, f.data.slice(0, 4)), f.data.slice(0, 7)).createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nome)).getUrl();
       UrlFetchApp.fetch(base + 'fattureEmesse/' + f.id + '?updateMask.fieldPaths=drive&currentDocument.exists=true', { method: 'patch', contentType: 'application/json', headers: h, muteHttpExceptions: true, payload: JSON.stringify({ fields: { drive: { stringValue: link } } }) });
     } catch (e) { console.log('Fattura ' + f.id + ': ' + e); }
+  });
+  nr.forEach(function (p) {
+    try {
+      const dir = cart(cart(rad, p.data.slice(0, 4)), p.data.slice(0, 7));
+      p.nr.filter(function (x) { return x.f; }).forEach(function (x) {
+        const nome = [p.data, 'Non riscosso', String(x.c).replace(/[\\\/:*?"<>|]/g, ' ').trim(), Number(x.e).toFixed(2).replace('.', ','), x.f.slice(-4)].join(' ') + '.jpg'; if (dir.getFilesByName(nome).hasNext()) return;
+        const r = UrlFetchApp.fetch(base + 'fotoFatture/' + x.f, { headers: h, muteHttpExceptions: true }); if (r.getResponseCode() === 404) return; if (r.getResponseCode() >= 300) throw new Error('foto ' + r.getResponseCode());
+        const m = String(fbVal_((JSON.parse(r.getContentText()).fields || {}).img) || '').match(/^data:([^;]+);base64,(.*)$/); if (m) dir.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nome));
+      });
+      UrlFetchApp.fetch(base + 'pranzo/' + p.data + '?updateMask.fieldPaths=nrDrive&currentDocument.exists=true', { method: 'patch', contentType: 'application/json', headers: h, muteHttpExceptions: true, payload: JSON.stringify({ fields: { nrDrive: { booleanValue: true } } }) });
+    } catch (e) { console.log('Non riscossi ' + p.data + ': ' + e); }
   });
 }
 /** Ogni 5 minuti a pranzo: contanti che i rider devono versare = consegne del pranzo pagate in contanti (dal Foglio Consegne), senza il loro fondo → pranzo/_rider. */
@@ -1175,7 +1189,7 @@ function hubAvvisiPranzo_(m) {
   nuovi.forEach(function (p) {
     if (p.corr || !p.data || c.get('hpr_' + p.data)) return; c.put('hpr_' + p.data, '1', 21600);
     const o = contiGiorno(p.data, null, null, p, fbDal_('fattureEmesse', p.data).filter(function (f) { return f.data === p.data; })), eur = function (x) { return Number(x).toFixed(2).replace('.', ',') + ' €'; };
-    CH_TITOLARI.forEach(function (t) { hubPush_(t, (o.avvisi.length ? '⚠️ ' : '') + 'Pranzo salvato da ' + String(p.chi).split(' ')[0], 'Incasso ' + eur(o.p.incasso) + ', contanti attesi ' + eur(o.nettoPranzo) + (typeof p.rider === 'number' ? ', versati dal rider ' + eur(p.rider) : '') + (o.avvisi.length ? '. ' + o.avvisi.join('. ') : '')); });
+    CH_TITOLARI.forEach(function (t) { hubPush_(t, (o.avvisi.length ? '⚠️ ' : '') + 'Pranzo salvato da ' + String(p.chi).split(' ')[0], 'Incasso ' + eur(o.p.incasso) + ', contanti attesi ' + eur(o.nettoPranzo) + (typeof p.rider === 'number' ? ', versati dal rider ' + eur(p.rider) : '') + (p.note ? '. Nota: ' + p.note : '') + (o.avvisi.length ? '. ' + o.avvisi.join('. ') : '')); });
   });
 }
 

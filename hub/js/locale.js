@@ -5,5 +5,6 @@ window.API_URL = 'https://script.google.com/macros/s/AKfycbwzKqDFmwR66rYvYyHV4Ih
 const LOCALE = {
   posizione: [45.6860723, 9.7990781], raggio: 50,     // timbratura: posizione e metri di distanza
   proprietario: 'Andrea Colnago',                      // l'unico che cambia i permessi
+  operatori: ['Andrea', 'Meris', 'Michela', 'Lorenzo', 'Camilla', 'Sofia'],      // chi può stare in cassa (stesso elenco nella scheda Operatori del Foglio)
   fornitori: [['laura-catering', 'Laura Catering'], ['santoriello', 'Santoriello'], ['silvagel', 'Silvagel'], ['vismara', 'Vismara'], ['metro', 'Metro'], ['cartorobica', 'Cartorobica'], ['eredi-pulizia', 'Eredi pulizia'], ['amazon', 'Amazon']]
 };

@@ -238,7 +238,8 @@ service cloud.firestore {
       allow get: if puo('cassa', false) || (cassiere() && (g in ['_clienti', '_rider'] || eOggi(g)));
       allow list: if puo('cassa', false);
       allow create: if scrive() && (puo('cassa', false) || (cassiere() && eOggi(g) && request.resource.data.data == g && request.resource.data.chi == chi()
-        && request.resource.data.keys().hasOnly(['data', 'chi', 'agg', 'incasso', 'bancomat', 'sumup', 'deliveroo', 'nr', 'uscite', 'rider', 'riderAtteso'])
+        && request.resource.data.keys().hasOnly(['data', 'chi', 'agg', 'incasso', 'bancomat', 'sumup', 'deliveroo', 'nr', 'uscite', 'rider', 'riderAtteso', 'note'])
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300
         && (request.resource.data.get('rider', null) == null || request.resource.data.rider is number)
         && (request.resource.data.get('riderAtteso', null) == null || request.resource.data.riderAtteso is number)
         && request.resource.data.incasso is number && request.resource.data.bancomat is number && request.resource.data.sumup is number && request.resource.data.deliveroo is number

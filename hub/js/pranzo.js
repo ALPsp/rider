@@ -54,13 +54,14 @@ function apriFattura(data, turno, tipo) {
   fdg = { data, turno, tipo, id: data + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), img: null, k: 0 };
   const o = document.createElement('div'); o.id = 'fdg'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Aggiungi fattura');
   o.style.cssText = 'position:fixed;inset:0;z-index:30;background:rgba(31,26,23,.55);display:flex;align-items:flex-end;justify-content:center';
+  const nr = tipo === 'nr';      // non riscosso: foto dello scontrino, senza numero; finisce nell'elenco del pranzo
   o.innerHTML = `<div style="background:var(--bg);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px">
-    <div class="row sp"><h2>${tipo === 'fineMese' ? 'Fattura di fine mese' : 'Fattura'}</h2><button class="btn g" style="height:44px;background:#fff" id="fefChiudi">Annulla</button></div>
-    <img id="fefImg" class="hide" alt="Foto della fattura" style="width:100%;max-height:34vh;object-fit:contain;border-radius:16px;background:#fff">
+    <div class="row sp"><h2>${nr ? 'Non riscosso' : tipo === 'fineMese' ? 'Fattura di fine mese' : 'Fattura'}</h2><button class="btn g" style="height:44px;background:#fff" id="fefChiudi">Annulla</button></div>
+    <img id="fefImg" class="hide" alt="Foto ${nr ? 'dello scontrino' : 'della fattura'}" style="width:100%;max-height:34vh;object-fit:contain;border-radius:16px;background:#fff">
     <button class="btn k" id="fefFoto">📷 Fai la foto</button><input type="file" id="fefCam" accept="image/*" capture="environment" class="hide">
     <div id="fefDati" class="hide" style="flex-direction:column;gap:10px"><span class="s13 b8 mut" id="fefStato"></span>
-      <div class="row" style="gap:8px;align-items:flex-end"><label style="flex:0 0 40%">Numero<input id="fefN" inputmode="numeric" autocomplete="off"></label><label style="flex:1;min-width:0">Totale<input id="fefE" inputmode="decimal" autocomplete="off" placeholder="0,00"></label></div>
-      <label>Cliente<input id="fefC" autocomplete="off" maxlength="80"></label><button class="btn" id="fefOk">Carica la fattura</button></div></div>`;
+      <div class="row" style="gap:8px;align-items:flex-end"><label class="${nr ? 'hide' : ''}" style="flex:0 0 40%">Numero<input id="fefN" inputmode="numeric" autocomplete="off"></label><label style="flex:1;min-width:0">Totale<input id="fefE" inputmode="decimal" autocomplete="off" placeholder="0,00"></label></div>
+      <label>Cliente<input id="fefC" autocomplete="off" maxlength="80" ${nr ? 'list="fefL"' : ''}></label>${nr ? `<datalist id="fefL">${pranzoClienti.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}<button class="btn" id="fefOk">${nr ? 'Aggiungi il non riscosso' : 'Carica la fattura'}</button></div></div>`;
   document.body.appendChild(o); $('#fefFoto').focus();
   const chiudi = () => { fdg = null; o.remove(); }; $('#fefChiudi').onclick = chiudi;
   $('#fefFoto').onclick = () => $('#fefCam').click();
@@ -68,40 +69,41 @@ function apriFattura(data, turno, tipo) {
     const f = $('#fefCam').files[0], w = fdg; if (!f || !w) return; const k = ++w.k;
     try { w.img = await comprimi(f); if (w.img.length > 880000) throw 0; } catch (e) { w.img = null; return toast('Foto non riuscita: riprova', 1); }
     $('#fefImg').src = w.img; $('#fefImg').classList.remove('hide'); $('#fefFoto').textContent = '📷 Rifai la foto'; $('#fefFoto').className = 'btn g'; $('#fefFoto').style.background = '#fff';
-    $('#fefDati').classList.remove('hide'); $('#fefDati').style.display = 'flex'; $('#fefStato').textContent = 'Leggo la fattura…';
+    $('#fefDati').classList.remove('hide'); $('#fefDati').style.display = 'flex'; $('#fefStato').textContent = nr ? 'Leggo lo scontrino…' : 'Leggo la fattura…';
     try {
       if (!SEG) { const d = await F.fs.getDoc(F.fs.doc(F.db, 'segreti', 'app')); SEG = d.exists() ? d.data() : {}; }
-      const r = await ALP.leggiFoto(w.img, 'fattura', SEG.gemini, SEG.modello); if (fdg !== w || w.k !== k) return;
+      const r = await ALP.leggiFoto(w.img, nr ? 'nonRiscosso' : 'fattura', SEG.gemini, SEG.modello); if (fdg !== w || w.k !== k) return;
       const metti = (id, v) => { if (v !== '' && v != null && !$(id).value.trim()) $(id).value = v; }, t = Number(String(r.totale).replace(',', '.'));
       metti('#fefN', String(r.numero || '').replace(/\D.*$/, '')); metti('#fefC', String(r.cliente || '').slice(0, 80)); if (r.totale !== '' && t > 0) metti('#fefE', perCampo(t));
-      $('#fefStato').textContent = 'Controlla numero, totale e cliente';
-    } catch (e) { if (fdg === w && w.k === k) $('#fefStato').textContent = 'Non riesco a leggerla: scrivi tu numero, totale e cliente'; }
+      $('#fefStato').textContent = nr ? 'Controlla totale e cliente' : 'Controlla numero, totale e cliente';
+    } catch (e) { if (fdg === w && w.k === k) $('#fefStato').textContent = nr ? 'Non riesco a leggerlo: scrivi tu totale e cliente' : 'Non riesco a leggerla: scrivi tu numero, totale e cliente'; }
   };
   $('#fefOk').onclick = async () => {
-    const w = fdg, n = $('#fefN').value.trim(), e = importo($('#fefE').value), c = $('#fefC').value.trim();
-    if (!w.img) return toast('Prima fai la foto', 1); if (!/^\d{1,6}$/.test(n)) return toast('Scrivi il numero della fattura', 1); if (!e) return toast('Scrivi il totale, es. 18,30', 1); if (!c) return toast('Scrivi il cliente', 1);
-    const doppia = Object.values(fattEm).find(f => f.n === n && f.data.slice(0, 4) === w.data.slice(0, 4)); if (doppia) return toast('La fattura ' + n + ' è già caricata', 1);
+    const w = fdg, n = $('#fefN').value.trim(), e = importo($('#fefE').value); let c = $('#fefC').value.trim();
+    if (!w.img) return toast('Prima fai la foto', 1); if (!nr && !/^\d{1,6}$/.test(n)) return toast('Scrivi il numero della fattura', 1); if (!e) return toast('Scrivi il totale, es. 18,30', 1); if (!c) return toast('Scrivi il cliente', 1);
+    const doppia = !nr && Object.values(fattEm).find(f => f.n === n && f.data.slice(0, 4) === w.data.slice(0, 4)); if (doppia) return toast('La fattura ' + n + ' è già caricata', 1);
     $('#fefOk').disabled = true; $('#fefOk').textContent = 'Carico…'; const ora = Date.now();
     if (fattEm[w.id]) { chiudi(); return toast('✓ Fattura caricata correttamente'); }
     try {                                    // prima la foto, poi la fattura: le regole non accettano una fattura senza foto
       await entro(F.fs.setDoc(F.fs.doc(F.db, 'fotoFatture', w.id), { data: w.data, nome: me.nome, img: w.img }));
+      if (nr) { c = pranzoClienti.find(x => x.toLowerCase() === c.toLowerCase()) || c; const z = prendiBozza(); if (z.g !== w.data) throw new Error('giorno cambiato'); z.nr.push({ c, e, f: w.id }); tieniBozza(); tic(true); chiudi(); renderPranzo(); return toast('✓ Non riscosso aggiunto'); }
       await entro(F.fs.setDoc(F.fs.doc(F.db, 'fattureEmesse', w.id), { data: w.data, turno: w.turno, tipo: w.tipo, n, c, e, chi: me.nome, agg: ora }));
       tic(true); chiudi(); toast('✓ Fattura caricata correttamente');
-    } catch (x) { console.log(x); if (fdg === w) { $('#fefOk').disabled = false; $('#fefOk').textContent = 'Riprova'; } toast('Fattura non caricata: controlla la rete e riprova', 1); }
+    } catch (x) { console.log(x); if (fdg === w) { $('#fefOk').disabled = false; $('#fefOk').textContent = 'Riprova'; } toast((nr ? 'Non riscosso non caricato' : 'Fattura non caricata') + ': controlla la rete e riprova', 1); }
   };
 }
 /** Senza rete Firestore aspetta all'infinito: dopo 20 secondi si avvisa. */
 const entro = p => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error('rete')), 20000))]);
-async function vediFoto(id) {
+async function vediFoto(id, titolo) {
   const f = fattEm[id]; let img = '';
   try { const d = await F.fs.getDoc(F.fs.doc(F.db, 'fotoFatture', id)); if (d.exists()) img = d.data().img; } catch (e) {}
   if (!/^data:image\//.test(img)) return toast('Foto non disponibile ora', 1);
   const o = document.createElement('div'); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Foto della fattura'); o.style.cssText = 'position:fixed;inset:0;z-index:31;background:rgba(0,0,0,.88);display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:16px';
-  o.innerHTML = `<b style="color:#fff">Fattura ${esc(f ? f.n + ' · ' + f.c + ' · ' + euro(f.e) : '')}</b><img src="${img}" alt="Foto della fattura" style="max-width:100%;max-height:78vh;border-radius:12px"><button class="btn" >Chiudi</button>`;
+  o.innerHTML = `<b style="color:#fff">${esc(titolo || (f ? 'Fattura ' + f.n + ' · ' + f.c + ' · ' + euro(f.e) : 'Fattura'))}</b><img src="${img}" alt="Foto della fattura" style="max-width:100%;max-height:78vh;border-radius:12px"><button class="btn" >Chiudi</button>`;
   o.querySelector('button').onclick = () => o.remove(); document.body.appendChild(o);
 }
 document.addEventListener('click', async e => {
-  const v = e.target.closest('[data-ffoto]'); if (v) return vediFoto(v.dataset.ffoto);
+  const v = e.target.closest('[data-ffoto]'); if (v) return vediFoto(v.dataset.ffoto, v.dataset.ft);
   const n = e.target.closest('[data-fnuova]'); if (n) return apriFattura(n.dataset.g, n.dataset.turno, n.dataset.fnuova);
   const x = e.target.closest('[data-fx]'); if (!x || !F) return;
   const f = fattEm[x.dataset.fx]; if (!f || !confirm('Tolgo la fattura ' + f.n + ' di ' + f.c + '?')) return;
@@ -110,6 +112,8 @@ document.addEventListener('click', async e => {
 
 /* ---------- RIGHE LIBERE (non riscossi e uscite): usate dal pranzo e dalle Chiusure ---------- */
 const rigaVoce = (t, e, attr) => `<div class="li"><span class="b8" style="min-width:0;overflow-wrap:anywhere">${esc(t)}</span><span class="row" style="gap:2px"><b style="white-space:nowrap">${euro(e)}</b>${attr ? `<button ${attr} aria-label="Togli ${esc(t)}" style="border:none;background:none;width:44px;height:44px;color:var(--muted)">✕</button>` : ''}</span></div>`;
+/** Non riscosso: con la foto dello scontrino si tocca per vederla; quelli senza foto (scritti nelle Chiusure) restano una riga semplice. */
+const rigaNr = (x, attr, poi) => !x.f ? rigaVoce(x.c + (poi || ''), x.e, attr) : `<div class="li"><button data-ffoto="${esc(x.f)}" data-ft="${esc('Non riscosso · ' + x.c + ' · ' + euro(x.e))}" style="flex:1;min-width:0;border:none;background:none;text-align:left;padding:8px 0;color:var(--ink);overflow-wrap:anywhere"><b style="color:#4a7a00" aria-label="Foto caricata">✓</b> <b>${esc(x.c + (poi || ''))}</b></button><b style="white-space:nowrap">${euro(x.e)}</b>${attr ? `<button ${attr} aria-label="Togli ${esc(x.c)}" style="border:none;background:none;width:44px;height:44px;color:var(--muted)">✕</button>` : ''}</div>`;
 const nuovaVoce = (id, testo, elenco, bottone) => `<div class="row" style="gap:8px;align-items:flex-end"><label style="flex:1;min-width:0">${testo}<input id="${id}T" autocomplete="off" maxlength="80" ${elenco ? `list="${id}L"` : ''}></label><label style="flex:0 0 92px">Importo<input id="${id}E" inputmode="decimal" autocomplete="off" placeholder="0,00"></label></div>${elenco ? `<datalist id="${id}L">${elenco.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}<button class="btn g" style="height:46px" id="${id}B">+ ${bottone}</button>`;
 /** Legge una riga nuova; null = manca qualcosa (già avvisato). Il nome cliente si riscrive come nell'elenco. */
 function prendiVoce(id, elenco, cosa) {
@@ -128,13 +132,13 @@ const aggPranzo = () => { if (scrivendo('#v-pranzo')) prSospeso = true; else ren
 const BZ = ['incasso', 'bancomat', 'sumup', 'deliveroo'], chiaveBozza = () => 'hub_pranzo_' + prG() + '_' + me.nome;
 function prendiBozza() {
   const g = prG(); if (bozza && bozza.g === g) return bozza;
-  if (prMod && puo('cassa')) { const p = pranzi[g] || {}; bozza = { g, nr: (p.nr || []).slice(), uscite: (p.uscite || []).slice() }; BZ.concat('rider').forEach(k => { bozza[k] = perCampo(p[k]); }); return bozza; }
+  if (prMod && puo('cassa')) { const p = pranzi[g] || {}; bozza = { g, nr: (p.nr || []).slice(), uscite: (p.uscite || []).slice(), note: p.note || '' }; BZ.concat('rider').forEach(k => { bozza[k] = perCampo(p[k]); }); return bozza; }
   try { bozza = JSON.parse(localStorage.getItem(chiaveBozza())); } catch (e) { bozza = null; }
-  return bozza = Object.assign({ g, nr: [], uscite: [] }, bozza && bozza.g === g ? bozza : {});
+  return bozza = Object.assign({ g, nr: [], uscite: [], note: '' }, bozza && bozza.g === g ? bozza : {});
 }
 function tieniBozza() { if (!prMod) try { localStorage.setItem(chiaveBozza(), JSON.stringify(bozza)); } catch (e) {} }
 /** I numeri scritti nella maschera, pronti per i conti e per il salvataggio. */
-function pranzoScritto() { const b = prendiBozza(), o = { nr: b.nr, uscite: b.uscite }; BZ.concat('rider').forEach(k => { o[k] = importo(b[k]); }); return o; }       // rider = contanti versati dal rider nel cassettone: solo controllo, sono già dentro l'incasso
+function pranzoScritto() { const b = prendiBozza(), o = { nr: b.nr, uscite: b.uscite, note: String(b.note || '').trim() }; BZ.concat('rider').forEach(k => { o[k] = importo(b[k]); }); return o; }       // rider = contanti versati dal rider nel cassettone: solo controllo, sono già dentro l'incasso
 /** Contanti che il rider deve versare: consegne del pranzo pagate in contanti (le calcola lo script, pranzo/_rider). Correggendo vale quello salvato. */
 const riderAtteso = () => { const g = prG(); if (prMod && puo('cassa') && pranzi[g]) return pranzi[g].riderAtteso == null ? null : pranzi[g].riderAtteso; return pranzoRider && pranzoRider.giorno === g && (pranzoRider.voci || []).length ? pranzoRider.tot : null; };
 const fondoTesto = n => pranzoFondo == null ? 'oltre al fondo fisso' : 'oltre ai ' + euro(pranzoFondo) + ' di fondo' + (n == null ? '' : ' · in tutto ' + euro(n + pranzoFondo));
@@ -157,17 +161,18 @@ function renderPranzo() {
   if (!corregge && pranzoOggi) {
     const p = pranzoOggi, c = contiGiorno(g, null, null, p, ff), N = { incasso: 'Incasso pranzo', bancomat: 'Bancomat', sumup: 'SumUp', deliveroo: 'Deliveroo / bonifico' };
     w.innerHTML = `<div class="card" style="background:var(--lime2)"><h2>${pranzoAttesa ? 'Aspetto la rete' : '✓ Pranzo salvato'}</h2><span class="s13">${pranzoAttesa ? 'Il pranzo parte appena torna la connessione: tieni aperta l\'app.' : puo('cassa') ? 'Scritto da ' + esc(String(pranzoOggi.chi || '').split(' ')[0]) + '.' : 'Non si può più cambiare. Se c\'è un errore dillo ad Andrea o Meris.'}</span>${puo('cassa') ? '<button class="btn g" style="background:#fff" id="prCorr">Correggi il pranzo</button>' : ''}</div>
-      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Contanti versati dal rider', p.rider], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}${puo('cassa') ? `<div class="li"><span class="b8">Contanti nel cassettone<br><span class="s12 mut">${fondoTesto(c.nettoPranzo)}</span></span><b style="white-space:nowrap">${euro(c.nettoPranzo)}</b></div>` : ''}</div>`;
+      <div class="card">${BZ.map(k => `<div class="li"><span>${N[k]}</span><b>${euro(p[k])}</b></div>`).join('')}${[['Non riscossi', c.p.nonRiscossi], ['Fatture', c.p.fatture], ['Fatture fine mese', c.fineMese], ['Contanti versati dal rider', p.rider], ['Uscite', c.uscPranzo]].map(x => `<div class="li"><span>${x[0]}</span><b>${euro(x[1])}</b></div>`).join('')}${puo('cassa') ? `<div class="li"><span class="b8">Contanti nel cassettone<br><span class="s12 mut">${fondoTesto(c.nettoPranzo)}</span></span><b style="white-space:nowrap">${euro(c.nettoPranzo)}</b></div>` : ''}${p.note ? `<div style="padding-top:8px"><span class="s13 mut">Nota</span><br><span style="overflow-wrap:anywhere">${esc(p.note)}</span></div>` : ''}</div>`;
     return;
   }
   const z = prendiBozza(), campo = (k, t) => `<label>${t}<input data-pr="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(z[k] || '')}"></label>`;
   const f1 = ff.filter(f => f.tipo !== 'fineMese'), f2 = ff.filter(f => f.tipo === 'fineMese');
   w.innerHTML = `${g < DA_2027 ? '<div class="card" style="background:var(--lime2)"><h2>Si parte il 1° gennaio</h2><span class="s13">Per ora puoi guardare e provare a scrivere: non si salva niente.</span></div>' : ''}<div class="card"><h2>Dati del pranzo</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${campo('incasso', 'Incasso pranzo')}${campo('bancomat', 'Bancomat')}${campo('sumup', 'SumUp')}${campo('deliveroo', 'Deliveroo / bonifico')}</div></div>
-    ${blocco('Non riscossi', z.nr, z.nr.map((x, i) => rigaVoce(x.c, x.e, `data-prx="nr${i}"`)).join('') + nuovaVoce('prN', 'Cliente', pranzoClienti, 'Aggiungi non riscosso'))}
+    ${blocco('Non riscossi', z.nr, z.nr.map((x, i) => rigaNr(x, `data-prx="nr${i}"`)).join('') + `<button class="btn g" style="height:46px" data-fnuova="nr" data-g="${g}" data-turno="pranzo">+ Aggiungi non riscosso</button>`)}
     ${blocco('Fatture', f1, f1.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="giorno" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura</button>`)}
     ${blocco('Fatture fine mese', f2, f2.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="fineMese" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura di fine mese</button>`)}
     <div class="card"><h2>Contanti del rider</h2><div class="row sp"><span class="b8">Contanti che dovresti avere dal rider</span><b style="font-size:18px;white-space:nowrap">${euro(riderAtteso())}</b></div><span class="s12 mut">${riderAtteso() == null ? 'Nessuna consegna in contanti segnata finora nell\'app dei rider.' : corregge ? 'Dalle consegne segnate nell\'app dei rider, senza il suo fondo.' : (pranzoRider.voci || []).map(x => esc(x.n) + ' ' + euro(x.e)).join(', ') + ' · senza il suo fondo · aggiornato alle ' + new Date(pranzoRider.ora).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>${campo('rider', 'Versati dal rider nel cassettone')}<span class="s13 b8" id="prRd" role="status"></span></div>
     ${blocco('Uscite', z.uscite, z.uscite.map((x, i) => rigaVoce(x.t, x.e, `data-prx="us${i}"`)).join('') + nuovaVoce('prU', 'Cosa', null, 'Aggiungi uscita'))}
+    <div class="card"><h2>Nota</h2><label>Qualcosa da segnalare, se serve<textarea data-pr="note" maxlength="300" rows="3">${esc(z.note || '')}</textarea></label></div>
     ${puo('cassa') ? `<div class="card"><div class="row sp"><span class="b8">Contanti che dovresti avere nel cassettone</span><b style="font-size:20px;white-space:nowrap" id="prNetto"></b></div><span class="s13 b8" id="prFondo"></span><span class="s12 mut">Lo calcola l'app, non si può modificare.</span></div>` : ''}
     <button class="btn" id="prSalva">Salva il pranzo</button>${corregge ? '<button class="btn g" style="background:#fff" data-go="cassa">Torna alle Chiusure</button>' : `<span class="s12 mut" style="padding:0 6px">${puo('cassa') ? 'Dopo il salvataggio lo correggono solo Andrea e Meris.' : 'Dopo il salvataggio non si può più cambiare.'}</span>`}`;
   contaPranzo();
@@ -175,12 +180,11 @@ function renderPranzo() {
 $('#v-pranzo').addEventListener('input', e => { const k = e.target.dataset.pr; if (!k) return; prendiBozza()[k] = e.target.value; tieniBozza(); contaPranzo(); });
 $('#v-pranzo').addEventListener('click', async e => {
   const z = prendiBozza(), x = e.target.closest('[data-prx]');
-  if (x) { const s = x.dataset.prx; (s.slice(0, 2) === 'nr' ? z.nr : z.uscite).splice(Number(s.slice(2)), 1); tieniBozza(); return renderPranzo(); }
-  if (e.target.closest('#prNB')) { const r = prendiVoce('prN', pranzoClienti, 'il cliente'); if (r) { z.nr.push({ c: r.t, e: r.e }); tieniBozza(); renderPranzo(); } return; }
+  if (x) { const s = x.dataset.prx, t = s.slice(0, 2) === 'nr' ? z.nr[Number(s.slice(2))] : null; if (t && !confirm('Tolgo il non riscosso di ' + t.c + '?')) return;
+    if (t && t.f && F && !prMod) F.fs.deleteDoc(F.fs.doc(F.db, 'fotoFatture', t.f)).catch(() => {}); (s.slice(0, 2) === 'nr' ? z.nr : z.uscite).splice(Number(s.slice(2)), 1); tieniBozza(); return renderPranzo(); }
   if (e.target.closest('#prUB')) { const r = prendiVoce('prU', null, 'cosa è stato pagato'); if (r) { z.uscite.push(r); tieniBozza(); renderPranzo(); } return; }
   if (e.target.closest('#prCorr')) { prMod = oggi(); bozza = null; return renderPranzo(); }
   const s = e.target.closest('#prSalva'); if (!s || !F) return; if (prG() < DA_2027) return toast('Si parte il 1° gennaio: per ora non si salva', 1);
-  if ($('#prNT').value.trim() || $('#prNE').value.trim()) return toast('C\'è un non riscosso scritto ma non aggiunto', 1);
   if ($('#prUT').value.trim() || $('#prUE').value.trim()) return toast('C\'è un\'uscita scritta ma non aggiunta', 1);
   const o = pranzoScritto(), sbagliato = BZ.concat('rider').find(k => o[k] == null && String(z[k] || '').trim()); if (sbagliato) return toast('Controlla gli importi: si scrivono così, 604,46', 1);
   if (o.incasso == null) return toast('Scrivi l\'incasso del pranzo', 1);
