@@ -1269,8 +1269,8 @@ function cassaSumup_() {
 }
 
 
-/* ---------- REPORT DEL LUNEDÌ (dalle 7:00, una volta a settimana, dentro hubOrario): email + pagina nell'hub per Andrea e Meris ---------- */
-const REPORT_EMAIL = 'amolapizzadiandrea@gmail.com';
+/* ---------- REPORT DEL LUNEDÌ (dalle 7:00, appena c'è la domenica di Z-Menù): pagina nell'hub + file su Drive.
+   Niente email: dal 31/12/2026 Claude legge il file alle 7:15, aggiunge Pienissimo e manda ad Andrea un report solo ---------- */
 // obiettivi di incasso (Andrea, dic 2026): pranzo 800 € (domenica chiuso), cena lun–ven 1.000 €, sabato 3.000 €, domenica 2.500 €
 const OBIETTIVI = { pranzo: 800, cena: [2500, 1000, 1000, 1000, 1000, 1000, 3000] };
 function reportLunedi_(forza) {
@@ -1321,6 +1321,7 @@ function reportLunedi_(forza) {
   // 2) INCASSI contro obiettivi (Foglio CHIUSURA 2027)
   const inc = {};
   try { SpreadsheetApp.openById(CASSA_2027).getSheetByName('Chiusura').getDataRange().getValues().forEach(function (r) { if (r[0] instanceof Date) inc[data_(r[0])] = r; }); } catch (x) {}
+  if (!forza && h < 8 && !(inc[a] && typeof inc[a][4] === 'number')) return;   // la domenica arriva da Z-Menù alle 7:00: si aspetta il giro dopo
   let totInc = 0, totObi = 0, totDiffC = 0;
   const righeInc = giorni.map(function (g) {
     const r = inc[g] || [], dw = new Date(g + 'T12:00:00').getDay(), obi = (dw === 0 ? 0 : OBIETTIVI.pranzo) + OBIETTIVI.cena[dw];
@@ -1356,10 +1357,18 @@ function reportLunedi_(forza) {
     + sez('📦 Arrivi merce: differenze e segnalazioni', merce.length ? '<p style="font-size:14px">' + merce.map(e).join('<br>') + '</p>' : '<p style="color:#888">Nessuna differenza.</p>')
     + '<p style="font-size:12px;color:#888;margin-top:24px">Straordinari: conta solo l\'uscita oltre 30 min dalla fine del turno, da approvare. Titolari e utenti di prova esclusi. Report automatico ALP HUB.</p></div>';
   db27Commit_([['report/settimana-' + da, { html: html, da: da, a: a, creato: Date.now() }], ['report/ultimo', { html: html, da: da, a: a, creato: Date.now() }]]);
-  MailApp.sendEmail({ to: REPORT_EMAIL, subject: '📊 Settimana ' + da.slice(8) + '/' + da.slice(5, 7) + ' – ' + a.slice(8) + '/' + a.slice(5, 7) + ' · incasso ' + eur(totInc), htmlBody: html });
+  reportSuDrive_('ALP HUB, settimana dal ' + da + ' al ' + a + ', creato ' + Utilities.formatDate(ora, 'Europe/Rome', 'yyyy-MM-dd HH:mm') + '\n' + html);
   if (!forza) pr.setProperty('report_lun', lun);
 }
-/** Prova dall'editor: manda subito il report dell'ultima settimana (non segna il lunedì come fatto). */
+/** Il report come testo semplice in un file solo, sempre lo stesso ("ALP HUB – Report" su Drive). */
+function reportSuDrive_(html) {
+  const t = html.replace(/<\/t[dh]>/g, ' | ').replace(/<\/(tr|h2|h3|p)>|<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+  const pr = PropertiesService.getScriptProperties(), nome = 'Report lunedi ALP HUB.txt';
+  let c = null; try { c = DriveApp.getFolderById(pr.getProperty('hub_report')); } catch (e) {}
+  if (!c) { c = DriveApp.createFolder('ALP HUB – Report'); pr.setProperty('hub_report', c.getId()); }
+  const f = c.getFilesByName(nome); if (f.hasNext()) f.next().setContent(t); else c.createFile(nome, t, 'text/plain');
+}
+/** Prova dall'editor: prepara subito il report dell'ultima settimana (non segna il lunedì come fatto). */
 function provaReportLunedi() { reportLunedi_(true); }
 
 
