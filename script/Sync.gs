@@ -703,7 +703,7 @@ function hubPromemoria() {
     Dalle 10:30, una volta al giorno: manca il report Z-Menù di ieri, o ci sono incassi POS dei rider ma niente da SumUp. */
 function hubProblemi_(ora, m, prop, servizio, zIeri, sumupIeri) {
   const l = [], vecchio = function (t, min) { return t > 0 && ora - t > min * 60000; };
-  [['cassa', 'Chiusure (Z-Menù e SumUp)'], ['scorte', 'Scorte per gli ordini'], ['prezzi', 'Prezzi dalle fatture Laura'], ['bolle', 'Prezzi dalle bolle'], ['report', 'Report del lunedì'], ['controllo', 'Controllo del mese']].forEach(function (x) {
+  [['cassa', 'Chiusure (Z-Menù e SumUp)'], ['scorte', 'Scorte per gli ordini'], ['prezzi', 'Prezzi dalle fatture Laura'], ['bolle', 'Prezzi dalle bolle'], ['report', 'Report del lunedì'], ['controllo', 'Controllo del mese'], ['archivio', 'Archivio del mese']].forEach(function (x) {
     const p = prop['lavoro_' + x[0]]; if (!p) return;
     if (Number(prop['lavErr_' + x[0]] || 0) >= 2) l.push([x[0], x[1] + ' è in errore']);
     else if (vecchio(Date.parse(p.split(' ')[0]), 60)) l.push([x[0], x[1] + ' fermo da più di un\'ora']);
@@ -1600,7 +1600,7 @@ function verificaIva(piva) {
 const CTRL_CARTELLA = '1pfJxcbSavMV3WaBfD8mfPorev-bSMdA3', CTRL_BOLLE = '1rz7EOKdbsLpHQrmqiK2a6m0CLYHkXI2-', CTRL_SUMUP = '1EYtocMjDwkLLw673KQ9nYiBxMNX4gnpEQgRJ9cD-WcM', CTRL_DAL = '2027-01';
 const CTRL_FORN = [['laura', 'Laura Catering'], ['santoriello', 'Santoriello'], ['silvagel|orogel', 'Silvagel'], ['vismara', 'Vismara'], ['carta ?orobica', 'Carta Orobica'], ['metro', 'Metro'], ['eredi', 'Eredi pulizia'], ['amazon', 'Amazon']];
 const CTRL_MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-function lavoroControllo() { hubLavoro_('controllo', controlloMese_); }
+function lavoroControllo() { hubLavoro_('controllo', controlloMese_); hubLavoro_('archivio', archivioMese_); }
 function ctrlForn_(n) { const x = CTRL_FORN.filter(function (f) { return new RegExp('\\b(' + f[0] + ')', 'i').test(n || ''); })[0]; return x ? x[1] : ''; }
 function ctrlN_(x) { if (typeof x === 'string') { x = x.replace(/[€\s]/g, ''); if (x.indexOf(',') >= 0) x = x.replace(/\./g, '').replace(',', '.'); } return x === null || x === undefined || x === '' || isNaN(Number(x)) ? null : Number(x); }
 function ctrlE_(x) { return (x < 0 ? '−' : '') + Math.abs(x).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €'; }
@@ -1839,4 +1839,64 @@ function controlloMese_() {
   const pr = PropertiesService.getScriptProperties(), cart = DriveApp.getFolderById(pr.getProperty('hub_report')), nome = 'Controllo del mese.txt', f = cart.getFilesByName(nome), t = ctrlTesto_(es, finale) + '\n\nCreato ' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd HH:mm');
   if (f.hasNext()) f.next().setContent(t); else cart.createFile(nome, t, 'text/plain');
   if (chiesto) hubPush_(d.chiestoDa || 'Andrea Colnago', '🧾 Controllo di ' + CTRL_MESI[Number(mese.slice(5)) - 1] + ' pronto', es.e ? 'Non tornano ' + ctrlE_(es.e) + '. Guarda in Gestione.' : es.manca.length ? 'Manca ancora qualcosa: ' + es.manca.slice(0, 3).join(', ') : 'Torna tutto.');
+}
+
+/* ---- ARCHIVIO DEL MESE: solo dopo che il mese è chiuso e Andrea o Meris hanno detto di sì nell'app (`archivia` in fatture/_CONTROLLO-<mese>) ----
+   Drive "ARCHIVIO – Amo la Pizza" / <aaaa-mm mese>: "Foto bolle", "Fatture e bolle da mail", "Cruscotti rider", "Cassetto fiscale e banca".
+   La foto della bolla esce dal database SOLO se il file su Drive, riletto, è identico; il resto della bolla resta. Le cartelle si spostano (stessi link), niente si cancella. */
+function arcStessi_(a, b) { if (a.length !== b.length || !a.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+function arcNome_(b) { return [b.data, b.nomeFornitore || b.fornitore || 'fornitore'].join(' ') + ' ' + String(b.id).slice(0, 6) + '.jpg'; }
+function arcCartella_(padre, nome) { const it = padre.getFoldersByName(nome); return it.hasNext() ? it.next() : padre.createFolder(nome); }
+function arcPatch_(doc, campi, togli) {
+  const u = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/' + doc + '?currentDocument.exists=true&' + Object.keys(campi).concat(togli || []).map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&');
+  const r = UrlFetchApp.fetch(u, { method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ fields: fbEnc_(campi).mapValue.fields }) });
+  if (r.getResponseCode() >= 300) throw new Error('Firebase ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+}
+function arcQuery_(q) {
+  const r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents:runQuery', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ structuredQuery: q }) });
+  if (r.getResponseCode() >= 300) throw new Error('Firebase ' + r.getContentText().slice(0, 200));
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) { const o = {}; Object.keys(x.document.fields || {}).forEach(function (k) { o[k] = fbVal_(x.document.fields[k]); }); o.id = x.document.name.split('/').pop(); return o; });
+}
+function archivioMese_() {
+  const d = arcQuery_({ from: [{ collectionId: 'fatture' }], where: { fieldFilter: { field: { fieldPath: 'archivia' }, op: 'GREATER_THAN', value: { integerValue: '0' } } } })
+    .filter(function (x) { return x.chiuso && /^_CONTROLLO-\d{4}-\d\d$/.test(x.id) && Number(x.archivia) > Number(x.archiviato || 0); })[0];
+  if (!d) return;
+  const mese = d.id.slice(-7), id = 'fatture/' + d.id, nomeM = CTRL_MESI[Number(mese.slice(5)) - 1], tFine = Date.now() + 210000;
+  try {
+    const n = arcSposta_(mese, Number(d.fatto) || 0, tFine); if (!n) return;      // tempo finito: continua al prossimo giro
+    arcPatch_(id, { archiviato: Date.now(), archivio: n, archivioProve: 0 });
+    hubPush_(d.archiviaDa || 'Andrea Colnago', '🗄️ Archivio di ' + nomeM + ' pronto', n.foto + ' foto di bolle e ' + n.file + ' altri file sono sul Drive.');
+  } catch (e) {
+    const p = Number(d.archivioProve || 0) + 1;
+    if (p < 3) arcPatch_(id, { archivioProve: p });
+    else { arcPatch_(id, { archivioProve: 0, archivioErrore: Date.now() }, ['archivia']); hubPush_(d.archiviaDa || 'Andrea Colnago', '⚠️ Archivio di ' + nomeM + ' non finito', 'Le foto non copiate sono rimaste nel database. Dillo a Claude.'); }
+    throw e;
+  }
+}
+/** Ritorna { foto, file, url } o null se il tempo è finito. */
+function arcSposta_(mese, chiusoIl, tFine) {
+  const pr = PropertiesService.getScriptProperties(); let rad = null; try { rad = DriveApp.getFolderById(pr.getProperty('archivio')); } catch (e) { if (pr.getProperty('archivio')) throw e; }
+  if (!rad) { rad = DriveApp.createFolder('ARCHIVIO – Amo la Pizza'); pr.setProperty('archivio', rad.getId()); }
+  const cart = arcCartella_(rad, mese + ' ' + CTRL_MESI[Number(mese.slice(5)) - 1]);
+  // 1) foto delle bolle: prima solo l'elenco, senza immagini, poi una alla volta
+  const el = arcQuery_({ from: [{ collectionId: 'bolle' }], select: { fields: ['data', 'fornitore', 'drive'].map(function (k) { return { fieldPath: k }; }) }, where: { compositeFilter: { op: 'AND', filters: [['GREATER_THAN_OR_EQUAL', mese + '-01'], ['LESS_THAN_OR_EQUAL', mese + '-31']].map(function (x) { return { fieldFilter: { field: { fieldPath: 'data' }, op: x[0], value: { stringValue: x[1] } } }; }) } } });
+  const foto = el.length ? arcCartella_(cart, 'Foto bolle') : null, base = 'https://firestore.googleapis.com/v1/projects/' + FB_PROGETTO + '/databases/(default)/documents/bolle/', h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  for (let i = 0; i < el.length; i++) {
+    const b = el[i]; if (b.drive) continue; if (Date.now() > tFine) return null;
+    const r = UrlFetchApp.fetch(base + b.id, { headers: h, muteHttpExceptions: true }); if (r.getResponseCode() >= 300) throw new Error('Bolla ' + b.id + ': ' + r.getResponseCode());
+    const m = String(fbVal_((JSON.parse(r.getContentText()).fields || {}).img) || '').match(/^data:([^;]+);base64,(.*)$/); if (!m) continue;
+    const byte = Utilities.base64Decode(m[2]), nome = arcNome_(b), gia = foto.getFilesByName(nome); let f = null;
+    while (gia.hasNext() && !f) { const g = gia.next(); if (arcStessi_(g.getBlob().getBytes(), byte)) f = g; }
+    if (!f) f = foto.createFile(Utilities.newBlob(byte, m[1], nome));
+    if (!arcStessi_(DriveApp.getFileById(f.getId()).getBlob().getBytes(), byte)) throw new Error('Copia non uguale: ' + nome);
+    arcPatch_('bolle/' + b.id, { drive: f.getUrl() }, ['img']);
+  }
+  // 2) cartelle già su Drive: si spostano intere, i link restano gli stessi
+  const conta = function (c) { let n = 0; const it = c.getFiles(); while (it.hasNext()) { it.next(); n++; } const s = c.getFolders(); while (s.hasNext()) n += conta(s.next()); return n; };
+  const sposta = function (padre, inizia, nome) { const it = padre.getFolders(), l = []; while (it.hasNext()) { const c = it.next(); if (c.getName().indexOf(inizia) === 0) l.push(c); } l.forEach(function (c) { c.moveTo(arcCartella_(cart, nome)); }); };
+  sposta(DriveApp.getFolderById(CTRL_BOLLE), mese, 'Fatture e bolle da mail'); sposta(cartellaFoto_(), mese, 'Cruscotti rider');
+  // 3) "DA CONTROLLARE": solo quello che c'era già quando il mese è stato chiuso
+  const it = DriveApp.getFolderById(CTRL_CARTELLA).getFiles(), l = []; while (it.hasNext()) { const f = it.next(); if (chiusoIl && f.getDateCreated().getTime() <= chiusoIl) l.push(f); }
+  if (l.length) { const c = arcCartella_(cart, 'Cassetto fiscale e banca'); l.forEach(function (f) { f.moveTo(c); }); }
+  const tot = conta(cart), nf = foto ? conta(foto) : 0; return { foto: nf, file: tot - nf, url: cart.getUrl() };
 }

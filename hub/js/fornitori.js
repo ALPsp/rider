@@ -244,7 +244,8 @@ document.addEventListener('click', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-vbolla]'); if (!b || !F) return;
   try {
-    const d = await F.fs.getDoc(F.fs.doc(F.db, 'bolle', b.dataset.vbolla)); if (!d.exists() || !/^data:image\//.test(d.data().img || '')) return toast('Foto non trovata', 1);
+    const d = await F.fs.getDoc(F.fs.doc(F.db, 'bolle', b.dataset.vbolla)); if (d.exists() && !d.data().img && /^https:\/\/drive\.google\.com\//.test(d.data().drive || '')) { location.href = d.data().drive; return; }   // mese archiviato: la foto è sul Drive
+    if (!d.exists() || !/^data:image\//.test(d.data().img || '')) return toast('Foto non trovata', 1);
     const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#1f1a17;overflow:auto;-webkit-overflow-scrolling:touch';
     const x = document.createElement('button'), i = document.createElement('img'); x.className = 'btn'; x.textContent = 'Chiudi'; x.style.cssText = 'position:sticky;top:12px;left:12px;margin:12px;z-index:1'; x.onclick = () => o.remove();
     i.src = d.data().img; i.alt = 'Foto della bolla'; i.style.cssText = 'display:block;width:max(100%,900px)'; o.append(x, i); document.body.appendChild(o);
