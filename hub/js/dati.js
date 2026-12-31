@@ -77,7 +77,7 @@ function disegnaNav() {
   $('#nav').innerHTML = voci.map(v => `<button data-go="${v}" class="${v === 'oggi' ? 'on' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6b625b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[v]}</svg>${nomi[v]}</button>`).join('');
   document.body.classList.toggle('guarda', guarda());
   $('#editor').classList.toggle('hide', me.r !== 'titolare'); $$('.titolare-only').forEach(x => x.classList.toggle('hide', me.r !== 'titolare'));
-  $$('[data-p]').forEach(x => x.classList.toggle('hide', !puo(x.dataset.p))); $('#merceBtn').classList.toggle('hide', !VISTE.merce()); $('#permBtn').classList.toggle('hide', !(me.r === 'titolare' && VISTE.permessi()));
+  $$('[data-p]').forEach(x => x.classList.toggle('hide', !puo(x.dataset.p))); $('#merceBtn').classList.toggle('hide', !VISTE.merce()); $('#pranzoBtn').classList.toggle('hide', !VISTE.pranzo()); $('#permBtn').classList.toggle('hide', !(me.r === 'titolare' && VISTE.permessi()));
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) vai(b.dataset.go); });
 function vai(v) {

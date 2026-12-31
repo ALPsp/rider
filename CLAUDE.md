@@ -64,7 +64,7 @@ consuma pochi token, mostra un mock-up prima di cambiare la grafica, metti la st
   Chiedere sempre ad Andrea prima di decidere regole nuove (orari, durate, ecc.). Cache: alza `hub/sw.js` hub-vN a ogni modifica.
 
 - Permessi app (Gestione, SOLO Andrea): blocchi `timbra sett mans form bach cons arr ord squa cassa prod`. `permessi/<nome>` contiene solo le differenze dal ruolo (true/false); base dei ruoli in `daRuolo()` (hub/index.html)
-  e in `puo(k, base)` (firestore.rules): se si cambia una, cambiare anche l'altra. `permessi/_STAFF` = nomi e ruoli, lo scrive `hubStaffPermessi_` ogni 15 min. I titolari vedono sempre tutto. `cassaS` (cassa per cassiere) è da costruire.
+  e in `puo(k, base)` (firestore.rules): se si cambia una, cambiare anche l'altra. `permessi/_STAFF` = nomi e ruoli, lo scrive `hubStaffPermessi_` ogni 15 min. I titolari vedono sempre tutto. `cassaS` = "Incasso pranzo" (il pulsante lo vedono anche i titolari, tranne chi può solo guardare).
   Formazione e Consegne nascondono solo il pulsante (manuale e app rider hanno un loro indirizzo). Regole di prima: `script/firestore-prima-dei-permessi.rules`.
 
 - File dell'app (divisi il 24/12/2026): `hub/index.html` = solo pagina; `hub/hub.css`; `hub/js/` un file per sezione (base, dati, oggi, permessi, fornitori, cassa, gestione, notifiche, richieste, bacheca, orari, avvio per ultimo),
