@@ -219,7 +219,7 @@ function renderArrivi() {
 let fatture = {};
 function renderPrezzi() {
   const da = ymd(new Date(Date.now() - 30 * 864e5)), out = []; let aperte = 0;
-  Object.values(fatture).filter(f => String(f.data) >= da).sort((a, b) => String(b.data).localeCompare(String(a.data))).forEach(f => {
+  Object.values(fatture).filter(f => f.data && String(f.data) >= da).sort((a, b) => String(b.data).localeCompare(String(a.data))).forEach(f => {
     const r = (f.righe || []).filter(x => ['aumento', 'calo', 'da verificare'].includes(x.stato)); if (!r.length) return;
     out.push(`<span class="lab" style="margin-top:10px">${esc(dataIt(f.data).toUpperCase())} · ${esc((f.nomeFornitore || 'Laura Catering').toUpperCase())} · ${f.bolla ? `<button data-vbolla="${esc(f.bolla)}" style="border:0;background:none;padding:0;font:inherit;color:var(--rosso);text-decoration:underline">bolla</button>` : `<a href="${esc(f.url)}" target="_blank" style="color:var(--rosso)">fattura</a>`}</span>`);
     r.forEach(x => {

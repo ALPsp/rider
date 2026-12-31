@@ -20,7 +20,7 @@ function ascolta() {
   on(q('spunte', fs.where('nome', '==', me.nome), fs.where('data', '==', oggi())), s => { spunte = {}; s.forEach(d => { spunte[d.data().mid] = d.data(); }); render(); });
   if (puo('arr') || puo('ord')) on(q('ordiniFornitori', fs.where('stato', 'in', ['bozza', 'inviato'])), s => { ordAperti = {}; s.forEach(d => { ordAperti[d.id] = Object.assign({ id: d.id }, d.data()); }); disegnaForn(); });
   if (me.r === 'titolare') on(fs.doc(db, 'report', 'ultimo'), d => { const r = d.exists() ? d.data() : null; $('#repH').innerHTML = r ? r.html : '<span class="s13 mut">Il primo report arriva lunedì alle 7.</span>'; if (r) $('#repN').textContent = dataIt(r.da) + ' – ' + dataIt(r.a); });
-  if (me.r === 'titolare') on(fs.collection(db, 'fatture'), s => { fatture = {}; s.forEach(d => { fatture[d.id] = Object.assign({ id: d.id }, d.data()); }); renderPrezzi(); });
+  if (me.r === 'titolare') on(fs.collection(db, 'fatture'), s => { fatture = {}; s.forEach(d => { fatture[d.id] = Object.assign({ id: d.id }, d.data()); }); renderPrezzi(); renderControllo(); });
   if (me.nome === ANDREA && me.r === 'titolare') on(fs.collection(db, 'permessi'), s => { permD = {}; permS = []; s.forEach(d => { if (d.id === '_STAFF') { try { permS = JSON.parse(d.data().l); } catch (e) {} } else permD[d.id] = d.data(); }); renderPermessi(); });
   if (puo('cassa')) { on(fs.doc(db, 'report', 'cassa'), d => { cassaRep = d.exists() ? d.data() : null; aggCassa(); }); on(fs.collection(db, 'cassa'), s => { cassaConte = {}; s.forEach(d => { cassaConte[d.id] = d.data(); }); aggCassa(); });
     const d0 = new Date(); d0.setDate(d0.getDate() - 45); const dal = [ymd(d0), DA_2027].sort()[1];

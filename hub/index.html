@@ -137,6 +137,9 @@
     <div class="card piega" data-piega="approva" data-aperta="1"><div class="testa"><h2>Richieste da approvare</h2><span class="b8 mut s13" id="apN"></span></div><div id="apL"></div></div>
     <details class="card titolare-only" id="repC"><summary class="row sp" style="cursor:pointer;list-style:none"><h2>📊 Report della settimana</h2><span class="s12 mut" id="repN">ogni lunedì alle 7</span></summary><div id="repH" style="overflow-x:auto;font-size:14px"></div></details>
     <div class="card titolare-only piega" data-piega="prezzi"><div class="testa"><h2>💸 Prezzi fornitori</h2><span class="b8 s13" id="przN" style="color:var(--rosso)"></span></div><span class="s12 mut">Da fatture e bolle · confronto con l'ultimo prezzo</span><div id="przL"></div></div>
+    <div class="card titolare-only piega" data-piega="controllo" data-aperta="1"><div class="testa"><h2>🧾 Controllo del mese</h2><span class="s12 b8 mut" id="ctN"></span></div><span class="s12 mut">Bolle, fatture e banca</span><div id="ctConta"></div>
+      <div class="ring" id="ctTasto" style="margin:6px auto"><svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="68" fill="none" stroke="#f4f6cc" stroke-width="10"/><circle id="ctArc" cx="74" cy="74" r="68" fill="none" stroke="#cbd300" stroke-width="10" stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"/></svg><button class="tb" id="ctB"><span class="l" id="ctL">Controlla</span><span class="h" id="ctH">tieni premuto 2 s</span></button></div>
+      <span class="s12 mut" id="ctNota" style="text-align:center"></span><div id="ctEsito"></div></div>
     <div class="card titolare-only piega" data-piega="arrivi"><div class="testa"><h2>Arrivi merce</h2><span class="b8 s13" id="arrN"></span></div><span class="s12 mut">Ultimi 14 giorni · differenze dall'ordinato</span><div id="arrL"></div></div>
     <div class="card titolare-only piega" data-piega="diretta"><div class="testa"><h2>Mansioni in diretta</h2><span class="b8 mut s13" id="dirN"></span></div><div id="dirPers"></div><span class="lab" style="margin-top:6px">ULTIME SPUNTE</span><div id="dirLista"></div></div>
     <div class="card piega" data-piega="nonfatte"><div class="testa"><h2>Mansioni non fatte</h2><span class="mut s13">oggi, scadute</span></div><div id="nonFatte"></div></div>
@@ -243,6 +246,7 @@
 <script src="js/oggi.js"></script>
 <script src="js/permessi.js"></script>
 <script src="js/fornitori.js"></script>
+<script src="js/controllo.js"></script>
 <script src="js/pranzo.js"></script>
 <script src="js/cassa.js"></script>
 <script src="js/gestione.js"></script>

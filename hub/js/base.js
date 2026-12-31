@@ -70,7 +70,7 @@ function tic(forte) {
     if (forte) { nota(523, 523, 0, 0.12, 0.07); nota(784, 784, 0.08, 0.2, 0.06); } else nota(420, 260, 0, 0.055, 0.05);
   } catch (e) {}
 }
-document.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.testa,.task,.day,[data-go],[data-gr]') && !e.target.closest('#tb')) tic(false); }, { passive: true });
+document.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.testa,.task,.day,[data-go],[data-gr]') && !e.target.closest('#tb,#ctB')) tic(false); }, { passive: true });
 
 /* ---------- RIQUADRI CHE SI APRONO E CHIUDONO: ogni .piega con un nome in data-piega; si tocca la testata, il telefono ricorda com'erano ---------- */
 const pieghe = (() => { try { return JSON.parse(localStorage.getItem('hub_pieghe')) || {}; } catch (e) { return {}; } })();
