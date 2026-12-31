@@ -1080,7 +1080,7 @@ function contiGiorno(giorno, auto, mio, pr, fatt) {
   if (nz && Number(auto.fattureN) > 0) { const manca = []; for (let i = Number(nz[1]); i <= Number(nz[2] || nz[1]) && manca.length < 20; i++) if (!visti[i]) manca.push(i); if (manca.length) o.avvisi.push((manca.length === 1 ? 'Manca la foto della fattura ' : 'Mancano le foto delle fatture ') + manca.join(', ')); }
   return o;
 }
-const CH_DAL = '2026-12-31', CH_TITOLARI = ['Andrea Colnago', 'Meris Bertuletti'];
+const CH_DAL = '2027-01-01', CH_TITOLARI = ['Andrea Colnago', 'Meris Bertuletti'];
 /** Documenti di una raccolta con campo "data" da un giorno in poi. */
 function fbDal_(coll, giorno) {
   const q = { structuredQuery: { from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: giorno } } } } };

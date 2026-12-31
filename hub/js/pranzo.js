@@ -39,7 +39,7 @@ function contiGiorno(giorno, auto, mio, pr, fatt) {
   if (nz && Number(auto.fattureN) > 0) { const manca = []; for (let i = Number(nz[1]); i <= Number(nz[2] || nz[1]) && manca.length < 20; i++) if (!visti[i]) manca.push(i); if (manca.length) o.avvisi.push((manca.length === 1 ? 'Manca la foto della fattura ' : 'Mancano le foto delle fatture ') + manca.join(', ')); }
   return o;
 }
-const DA_2027 = '2026-12-31';                 // da questo giorno si scrive tutto dall'app (Andrea è partito un giorno prima)
+const DA_2027 = '2027-01-01';                 // da questo giorno si scrive tutto dall'app
 const euro = x => x == null || isNaN(x) ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }) + ' €';
 const importo = t => { const x = String(t == null ? '' : t).replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return x === '' || !/^\d+(\.\d+)?$/.test(x) ? null : Math.round(Number(x) * 100) / 100; };
 const perCampo = x => x == null ? '' : Number(x).toFixed(2).replace('.', ',');
@@ -50,7 +50,7 @@ let fattEm = {}, fdg = null;                  // fatture emesse in ascolto; fine
 const fattDel = g => Object.values(fattEm).filter(f => f.data === g).sort((a, b) => a.agg - b.agg);
 const rigaFatt = (f, togli) => `<div class="li"><button data-ffoto="${f.id}" style="flex:1;min-width:0;border:none;background:none;text-align:left;padding:8px 0;color:var(--ink)"><b style="color:#4a7a00" aria-label="Foto caricata">✓</b> <b>Fattura ${esc(f.n)}</b> · ${esc(f.c)}${togli === 't' ? `<br><span class="s12 mut">${f.turno === 'pranzo' ? 'pranzo' : 'sera'} · ${esc(String(f.chi || '').split(' ')[0])} · tocca per vedere la foto</span>` : ''}</button><b style="white-space:nowrap">${euro(f.e)}</b>${togli ? `<button data-fx="${f.id}" aria-label="Togli la fattura ${esc(f.n)}" style="border:none;background:none;width:44px;height:44px;color:var(--muted)">✕</button>` : ''}</div>`;
 function apriFattura(data, turno, tipo) {
-  if (data < DA_2027) return toast('Per questo giorno non si salva dall\'app', 1);
+  if (data < DA_2027) return toast('Si parte il 1° gennaio: per ora non si salva', 1);
   fdg = { data, turno, tipo, id: data + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), img: null, k: 0 };
   const o = document.createElement('div'); o.id = 'fdg'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Aggiungi fattura');
   o.style.cssText = 'position:fixed;inset:0;z-index:30;background:rgba(31,26,23,.55);display:flex;align-items:flex-end;justify-content:center';
@@ -162,7 +162,7 @@ function renderPranzo() {
   }
   const z = prendiBozza(), campo = (k, t) => `<label>${t}<input data-pr="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(z[k] || '')}"></label>`;
   const f1 = ff.filter(f => f.tipo !== 'fineMese'), f2 = ff.filter(f => f.tipo === 'fineMese');
-  w.innerHTML = `${g < DA_2027 ? '<div class="card" style="background:var(--lime2)"><h2>Non ancora attivo</h2><span class="s13">Per ora puoi guardare e provare a scrivere: non si salva niente.</span></div>' : ''}<div class="card"><h2>Dati del pranzo</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${campo('incasso', 'Incasso pranzo')}${campo('bancomat', 'Bancomat')}${campo('sumup', 'SumUp')}${campo('deliveroo', 'Deliveroo / bonifico')}</div></div>
+  w.innerHTML = `${g < DA_2027 ? '<div class="card" style="background:var(--lime2)"><h2>Si parte il 1° gennaio</h2><span class="s13">Per ora puoi guardare e provare a scrivere: non si salva niente.</span></div>' : ''}<div class="card"><h2>Dati del pranzo</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${campo('incasso', 'Incasso pranzo')}${campo('bancomat', 'Bancomat')}${campo('sumup', 'SumUp')}${campo('deliveroo', 'Deliveroo / bonifico')}</div></div>
     ${blocco('Non riscossi', z.nr, z.nr.map((x, i) => rigaVoce(x.c, x.e, `data-prx="nr${i}"`)).join('') + nuovaVoce('prN', 'Cliente', pranzoClienti, 'Aggiungi non riscosso'))}
     ${blocco('Fatture', f1, f1.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="giorno" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura</button>`)}
     ${blocco('Fatture fine mese', f2, f2.map(f => rigaFatt(f, true)).join('') + `<button class="btn g" style="height:46px" data-fnuova="fineMese" data-g="${g}" data-turno="pranzo">+ Aggiungi fattura di fine mese</button>`)}
@@ -179,7 +179,7 @@ $('#v-pranzo').addEventListener('click', async e => {
   if (e.target.closest('#prNB')) { const r = prendiVoce('prN', pranzoClienti, 'il cliente'); if (r) { z.nr.push({ c: r.t, e: r.e }); tieniBozza(); renderPranzo(); } return; }
   if (e.target.closest('#prUB')) { const r = prendiVoce('prU', null, 'cosa è stato pagato'); if (r) { z.uscite.push(r); tieniBozza(); renderPranzo(); } return; }
   if (e.target.closest('#prCorr')) { prMod = oggi(); bozza = null; return renderPranzo(); }
-  const s = e.target.closest('#prSalva'); if (!s || !F) return; if (prG() < DA_2027) return toast('Per questo giorno non si salva dall\'app', 1);
+  const s = e.target.closest('#prSalva'); if (!s || !F) return; if (prG() < DA_2027) return toast('Si parte il 1° gennaio: per ora non si salva', 1);
   if ($('#prNT').value.trim() || $('#prNE').value.trim()) return toast('C\'è un non riscosso scritto ma non aggiunto', 1);
   if ($('#prUT').value.trim() || $('#prUE').value.trim()) return toast('C\'è un\'uscita scritta ma non aggiunta', 1);
   const o = pranzoScritto(), sbagliato = BZ.concat('rider').find(k => o[k] == null && String(z[k] || '').trim()); if (sbagliato) return toast('Controlla gli importi: si scrivono così, 604,46', 1);
