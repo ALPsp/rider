@@ -19,8 +19,8 @@ function installaSync() {
   console.log('Sincronizzazione attiva ✓');
 }
 
-function inServizio_() {
-  const d = new Date(), m = Number(Utilities.formatDate(d, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(d, 'Europe/Rome', 'm'));
+function inServizio_(quando) {
+  const d = quando || new Date(), m = Number(Utilities.formatDate(d, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(d, 'Europe/Rome', 'm'));
   return SYNC_ORARI.some(function (f) { return m >= f[0] * 60 + f[1] && m <= f[2] * 60 + f[3]; });
 }
 
@@ -591,6 +591,7 @@ function hubLavoro_(nome, f) {
   let esito = 'ok';
   try { f(); } catch (e) { esito = 'ERRORE ' + String(e && e.stack || e).slice(0, 300); console.log(nome + ': ' + esito); }
   c.remove(k);
+  pr.setProperty('lavErr_' + nome, esito === 'ok' ? '0' : String(Number(pr.getProperty('lavErr_' + nome) || 0) + 1));
   pr.setProperty('lavoro_' + nome, new Date().toISOString() + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + esito);
 }
 /** Da eseguire una volta dall'editor: crea i timer dei lavori separati (rilanciabile, non crea doppioni). */
@@ -672,6 +673,7 @@ function hubAvvisoRifiuti_(now, m, turni) {
 function hubPromemoria() {
   const now = new Date(), m = Number(Utilities.formatDate(now, 'Europe/Rome', 'H')) * 60 + Number(Utilities.formatDate(now, 'Europe/Rome', 'm'));
   if (!hubSS_()) return;
+  if (m % 15 === 7) try { hubGuardiano_(now, m); } catch (e) { console.log('Guardiano: ' + e); }
   try { hubAvvisiRichieste_(); hubBancaOre_(); hubAvvisiMessaggi_(); } catch (e) { console.log('Richieste/messaggi: ' + e); }
   try { hubAvvisiMerce_(); } catch (e) { console.log('Arrivo merce: ' + e); }
   try { hubAvvisiPranzo_(m); } catch (e) { console.log('Pranzo: ' + e); }
@@ -695,6 +697,33 @@ function hubPromemoria() {
         if ((!ult || ult.tipo !== 'uscita') && hubPuo_(n, 'timbra', true)) hubPush_(n, 'Non hai timbrato?', 'Il turno è finito alle ' + p[1] + ': ricordati di timbrare l\'uscita.');
       }
     });
+  });
+}
+/** Ogni 15 minuti, dalle 8 alle 23: se un lavoro automatico va in errore 2 volte di fila o non gira da più di un'ora avvisa Andrea (stesso avviso al massimo ogni 6 ore).
+    Dalle 10:30, una volta al giorno: manca il report Z-Menù di ieri, o ci sono incassi POS dei rider ma niente da SumUp. */
+function hubProblemi_(ora, m, prop, servizio, zIeri, sumupIeri) {
+  const l = [], vecchio = function (t, min) { return t > 0 && ora - t > min * 60000; };
+  [['cassa', 'Chiusure (Z-Menù e SumUp)'], ['scorte', 'Scorte per gli ordini'], ['prezzi', 'Prezzi dalle fatture Laura'], ['bolle', 'Prezzi dalle bolle'], ['report', 'Report del lunedì']].forEach(function (x) {
+    const p = prop['lavoro_' + x[0]]; if (!p) return;
+    if (Number(prop['lavErr_' + x[0]] || 0) >= 2) l.push([x[0], x[1] + ' è in errore']);
+    else if (vecchio(Date.parse(p.split(' ')[0]), 60)) l.push([x[0], x[1] + ' fermo da più di un\'ora']);
+  });
+  if (vecchio(Number(prop.hub_t || 0), 60)) l.push(['hub', 'Timbrature e orari fermi da più di un\'ora']);
+  if (servizio && vecchio(Number(prop.sync_t || 0), 40)) l.push(['sync', 'App rider: il foglio non si aggiorna']);
+  if (m >= 630) {
+    if (!zIeri) l.push(['zmenu', 'Manca il report Z-Menù di ieri']);
+    else if (Number(zIeri.ponyPos || 0) > 0 && sumupIeri == null) l.push(['sumup', 'SumUp: mancano gli incassi di ieri']);
+  }
+  return l;
+}
+function hubGuardiano_(now, m) {
+  if (m < 480 || m > 1380) return;
+  const prop = PropertiesService.getScriptProperties().getProperties(), c = CacheService.getScriptCache(), ieri = Utilities.formatDate(new Date(now.getTime() - 864e5), 'Europe/Rome', 'yyyy-MM-dd');
+  let z = true, su = 0;
+  if (m >= 630 && !c.get('gd_ok_' + ieri)) { z = JSON.parse(prop.cassa_z2 || '{}')[ieri]; su = cassaSumup_()[ieri]; if (z && su != null) c.put('gd_ok_' + ieri, '1', 21600); }
+  hubProblemi_(now.getTime(), m, prop, inServizio_(now) && inServizio_(new Date(now.getTime() - 45 * 60000)), z, su).forEach(function (p) {
+    const k = 'gd_' + p[0]; if (c.get(k)) return;
+    if (hubPush_('Andrea Colnago', '⚠️ Collegamento fermo', p[1] + '. Dillo a Claude.')) c.put(k, '1', 21600);
   });
 }
 function hubMs_(giorno, minuti) { return Utilities.parseDate(giorno + ' 00:00', 'Europe/Rome', 'yyyy-MM-dd HH:mm').getTime() + minuti * 60000; }
