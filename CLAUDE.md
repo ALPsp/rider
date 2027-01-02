@@ -96,6 +96,8 @@ Dal 1/1/2027 (`DA_2027` in pranzo.js, `CH_DAL` in Sync.gs). Il pulsante "Incasso
   Non riscossi del pranzo: foto dello scontrino obbligatoria (`pranzo.nr[].f` = `fotoFatture/<id>`, copiata su Drive il giorno dopo); `pranzo.note` = nota libera.
   La scheda "Modulo" si chiama ora "Foglio chiusura"; "Operatori" = elenco di chi sta in cassa (copia in `LOCALE.operatori`).
   MODULO CENA (deciso con Andrea il 31/12/2026, da costruire dopo il suo ok all'immagine): fatture e non riscossi solo con foto; SumUp per rider proposto dalle consegne; contanti di ogni rider = fondo 80,05 (che ridà alla cassa) + incasso, il rider conferma dalla sua app; con due cassieri chiude chi finisce più tardi; acceso solo per Andrea e Meris, agli altri lo accende Andrea.
+- 02/01/2027: operatore della sera proposto dai turni (`opSera`), spunta "Ok, va bene: so io" sulle differenze (`cassa/<data>.diffOk`, solo Andrea e Meris, decade se cambia un numero). Foglio chiusura: AU-AX link del giorno (`linkGiorno_`), AY differenza confermata; Arrotondamento = contanti che ho - attesi (formula); dove non c'è niente si scrive 0.
+  **DA PUBBLICARE nello script online**: le modifiche a Sync.gs del 02/01/2027 (link, zeri, diffOk) sono solo nel repo. Togliere questa riga dopo averle pubblicate.
 - Riquadri di Chiusure e Gestione: classe `piega` + `data-piega`, testata `.testa` (si aprono e chiudono, il telefono ricorda). I riquadri nuovi vanno fatti così.
 - Parole di Andrea: "patty" o "pezzi di carne", mai "polpette"; la pagina Cassa si chiama "Chiusure".
 

@@ -57,6 +57,7 @@ function calcolaTurni() {
   const d = new Date(); d.setDate(d.getDate() - 1);
   for (let i = 0; i < 62; i++) { const k = ymd(d), t = turnoDi(me.nome, k); if (t) turni[k] = t; d.setDate(d.getDate() + 1); }
   $('#pranzoBtn').classList.toggle('hide', !VISTE.pranzo());      // il pulsante del pranzo dipende dal turno di oggi, che arriva dopo la barra
+  if (puo('cassa')) aggCassa();      // operatori della sera proposti dai turni
   render();
 }
 

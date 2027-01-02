@@ -1139,6 +1139,7 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     if (!(vC[i][0] instanceof Date)) continue; const k = data_(vC[i][0]); if (k < dal || k > oggi) continue;
     const c = vC[i], z = zr[k] || {}, p = pranzi[k] || null, m = app[k] || {}, ff = fatt[k] || [], iM = rM[k];
     if (su[k] != null && c[4] !== '' && Math.abs(Number(c[6] || 0) - su[k]) > 0.004) metti(shC, vC, i, 7, su[k]);      // SumUp vero, anche se all'inizio c'era solo il POS rider di Z-Menù
+    if (iM != null && c[4] !== '' && k < oggi) try { linkGiorno_(shM, vM, iM, k, ff, su); } catch (e) { console.log('Link ' + k + ': ' + e); }
     if (!p && !m.salvata && !ff.length) continue;
     const n = function (x) { return typeof x === 'number' ? x : 0; };
     const auto = c[4] === '' ? null : { incasso: n(c[4]), bancomat: n(c[5]), sumup: n(c[6]), deliveroo: n(c[7]), nonRiscossi: n(c[8]), fatture: n(c[9]), fattureN: z.fattureN, fattureNum: z.fattureNum };
@@ -1147,10 +1148,12 @@ function chiusureNelFoglio_(ss, zr, su, app) {
     // scheda Modulo: solo le caselle senza formula
     const mm = function (col, x) { metti(shM, vM, iM, col, x); };
     ['incasso', 'bancomat', 'sumup', 'deliveroo', 'nonRiscossi', 'fatture'].forEach(function (v, j) { mm(4 + j, p ? o.p[v] : ''); }); mm(10, p ? o.uscPranzo : '');
-    if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : ''); if (vM[iM].length > 45) mm(46, p && typeof p.riderAtteso === 'number' ? p.riderAtteso : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
+    if (vM[iM].length > 44) mm(45, p && typeof p.rider === 'number' ? p.rider : m.salvata ? 0 : ''); if (vM[iM].length > 45) mm(46, p && typeof p.riderAtteso === 'number' ? p.riderAtteso : m.salvata ? 0 : '');      // contanti versati dal rider a pranzo (ultima colonna, AS)
     mm(12, p ? nrTesto(p.nr).concat(ftTesto(delP), usTesto(p.uscite), p.note ? [p.note] : []).join('  ') : '');
     mm(23, nrTesto(m.nrSera).concat(ftTesto(delC), usTesto(m.uscite)).join('  '));
-    mm(34, o.fineMese || ''); mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
+    mm(34, o.fineMese || (m.salvata ? 0 : ''));
+    if (vM[iM].length > 50) { const q = m.diffOk, u = function (a, b) { return Math.abs((a || 0) - (b || 0)) < 0.005; }; mm(51, q && q.chi && u(q.c, o.diffContanti) && u(q.k, o.diffCasse) ? 'OK ' + String(q.chi).split(' ')[0] : ''); }      // differenza accettata da Andrea o Meris (stessa regola di diffOk in cassa.js)
+    mm(40, usTesto((p && p.uscite || []).concat(m.uscite || [])).concat(m.note ? [m.note] : []).join('  ')); mm(41, nrTesto(o.nr).concat(ftTesto(ff)).join('  '));
     // scheda Confronto: i numeri di Andrea e Meris e la loro scelta
     CONTI_VOCI.forEach(function (v, j) { metti(shF, vF, iM, 3 + j * 4, o.m[v]); metti(shF, vF, iM, 6 + j * 4, (m.scelte || {})[v] || ''); });
     const sal = m.salvata ? Utilities.formatDate(new Date(m.salvata), 'Europe/Rome', 'dd/MM HH:mm') : ''; if (String(vF[iM][26]) !== sal) { shF.getRange(iM + 1, 27).setNumberFormat('@').setValue(sal); }
@@ -1168,6 +1171,21 @@ function chiusureNelFoglio_(ss, zr, su, app) {
   Object.keys(avvisati).forEach(function (k) { if (k < data_(new Date(Date.now() - 60 * 864e5))) delete avvisati[k]; });
   pr.setProperty('ch_avvisati', JSON.stringify(avvisati)); if (lungo) pr.setProperty('ch_lungo', oggi);
   try { fattureSuDrive_(tutte, oggi, pranzi); } catch (e) { console.log('Fatture su Drive: ' + e); }
+}
+/** Link del giorno in fondo al Foglio chiusura (AU-AX): PDF di Z-Menù, totale e pagamenti SumUp, foto delle fatture. Scrive solo nelle caselle vuote. */
+let linkSu_ = null;
+function linkGiorno_(shM, vM, i, k, ff, su) {
+  if (vM[i].length < 50) return;
+  const metti = function (col, url, t) { shM.getRange(i + 1, col).setFormula('=HYPERLINK("' + url + '";"' + t + '")'); vM[i][col - 1] = t; };
+  if (vM[i][46] === '') { const it = DriveApp.getFolderById(CASSA_ZMENU_CARTELLA).getFilesByName('REPORT DEL GIORNO ' + k.split('-').reverse().join('-') + '.pdf'); if (it.hasNext()) metti(47, 'https://drive.google.com/file/d/' + it.next().getId() + '/view', 'Apri la chiusura'); }
+  if (su[k] != null && (vM[i][47] === '' || vM[i][48] === '')) {
+    const id = '1EYtocMjDwkLLw673KQ9nYiBxMNX4gnpEQgRJ9cD-WcM', gg = function (x) { const m = x instanceof Date ? null : String(x).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return x instanceof Date ? data_(x) : m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; };
+    if (!linkSu_) { const ss = SpreadsheetApp.openById(id), col = function (sh, c) { return sh.getRange(1, c, Math.max(1, sh.getLastRow()), 1).getValues().map(function (r) { return gg(r[0]); }); }, r = ss.getSheetByName('Riepilogo giorni'), t = ss.getSheetByName('Transazioni'); linkSu_ = { r: col(r, 1), t: col(t, 3), gr: r.getSheetId(), gt: t.getSheetId() }; }
+    const base = 'https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=', a = linkSu_.r.indexOf(k) + 1, da = linkSu_.t.indexOf(k) + 1, al = linkSu_.t.lastIndexOf(k) + 1;
+    if (a && vM[i][47] === '') metti(48, base + linkSu_.gr + '&range=A' + a + ':C' + a, 'Apri il totale');
+    if (da && vM[i][48] === '') metti(49, base + linkSu_.gt + '&range=A' + da + ':O' + al, 'Apri i pagamenti');
+  }
+  const f = ff.filter(function (x) { return x.drive; }); if (f.length && vM[i][49] === '') metti(50, f.length === 1 ? f[0].drive : 'https://drive.google.com/drive/folders/' + PropertiesService.getScriptProperties().getProperty('ch_foto'), f.length === 1 ? 'Apri la fattura' : 'Apri le fatture');
 }
 /** Il giorno dopo copia le foto delle fatture emesse su Drive: "ALP HUB – Fatture emesse"/anno/mese/"data Fattura numero cliente importo.jpg". Al massimo 15 per giro. */
 function fattureSuDrive_(l, oggi, pranzi) {

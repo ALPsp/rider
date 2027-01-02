@@ -148,9 +148,21 @@ function giorniNuovi() {
   for (let i = 0; i < 45; i++) { const k = ymd(d); if (k < DA_2027) break; const g = giornoNuovo(k), a = autoDi(k); if (k === oggi() || g.chiusa || !a || a.incasso) l.push(g); d.setDate(d.getDate() - 1); }
   return l;
 }
+/** Chi è in cassa la sera secondo i turni (cambi confermati compresi): solo una proposta, si può cambiare. */
+function opSera(k) {
+  return LOCALE.operatori.filter(n => !LOCALE.titolari.includes(n)).map(n => { const t = Object.keys(orari).find(x => x.split(' ')[0] === n), p = t ? turnoPezzi(t, k).find(x => x[0] >= '15:00') : null; return p && [n, p[0]]; })
+    .filter(Boolean).sort((a, b) => a[1].localeCompare(b[1])).map(x => x[0]).join(' / ');
+}
+/** Differenza di contanti o casse accettata da Andrea o Meris: cassa/<giorno>.diffOk = {chi, ms, c, k}. Se un numero cambia, la spunta non vale più. */
+const puoOk = () => puo('cassa') && !guarda() && LOCALE.titolari.includes(me.nome.split(' ')[0]);
+const diffOk = g => { const o = g.mio.diffOk, u = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.005; return o && o.chi && u(o.c, g.conti.diffContanti) && u(o.k, g.conti.diffCasse) ? o : null; };
+function htmlOk(g) {
+  const c = g.conti, ok = diffOk(g); if (!ok && !c.diffContanti && !c.diffCasse) return '';
+  return `<label style="display:flex;flex-direction:row;align-items:center;gap:12px;min-height:52px;cursor:pointer;font-weight:800"><input type="checkbox" id="cxOk" ${ok ? 'checked' : ''} ${puoOk() ? '' : 'disabled'} style="width:28px;height:28px;flex-shrink:0;accent-color:#4a7a00"><span>Ok, va bene: so io${ok ? `<br><span class="s12 mut">${esc(ok.chi.split(' ')[0])}</span>` : ''}</span></label>`;
+}
 function bozzaCx(g) {
-  if (cxB && cxB.g === g.data) return cxB; const m = g.mio;
-  cxB = { g: g.data, nrSera: (m.nrSera || []).slice(), uscite: (m.uscite || []).slice(), opCena: m.opCena || '', note: m.note || '' };
+  const m = g.mio; if (cxB && cxB.g === g.data) { if (!cxB.opT && !m.opCena) cxB.opCena = opSera(g.data); return cxB; }
+  cxB = { g: g.data, nrSera: (m.nrSera || []).slice(), uscite: (m.uscite || []).slice(), opCena: m.opCena || opSera(g.data), note: m.note || '' };
   ['incasso', 'bancomat', 'sumup', 'deliveroo', 'dx', 'sx', 'k1', 'contati'].forEach(k => { cxB[k] = perCampo(m[k]); }); return cxB;
 }
 function htmlPranzo(g) {
@@ -180,10 +192,14 @@ function htmlChiusura(g) {
       : `<div style="border-bottom:1px solid #f0ebe3;padding:10px 0;display:flex;flex-direction:column;gap:6px"><div class="row sp"><b style="color:${d.scelta ? 'var(--ink)' : 'var(--rosso)'}">${VOCI[d.k]}</b><b style="color:${d.scelta ? 'var(--muted)' : 'var(--rosso)'}">${d.d > 0 ? '+' : ''}${euro(d.d)}</b></div><div class="row" style="gap:8px">${[['mio', 'Tengo il mio', d.mio], ['auto', 'Uso l\'automatico', d.auto]].map(x => `<button data-cxs="${d.k}:${x[0]}" aria-pressed="${d.scelta === x[0]}" style="flex:1;min-height:52px;border-radius:14px;border:2px solid ${d.scelta === x[0] ? 'var(--lime)' : 'var(--line)'};background:${d.scelta === x[0] ? 'var(--lime)' : '#fff'};color:var(--ink);font-weight:800;font-size:13px">${x[1]}<br>${euro(x[2])}</button>`).join('')}</div></div>`; }).join('');
   return testa + `<div style="border-radius:16px;padding:12px;font-weight:800;background:${!g.auto ? '#fff0d2' : c.aperte ? '#fdecea' : 'var(--lime2)'};color:${c.aperte ? 'var(--rosso)' : 'var(--ink)'}">${!g.auto ? 'Chiusura salvata. Il report di Z-Menù non è ancora arrivato: il confronto parte da solo quando arriva.' : c.aperte ? (c.aperte === 1 ? '1 differenza da controllare' : c.aperte + ' differenze da controllare') : '✓ I tuoi numeri e quelli automatici tornano'}</div>` + avvisiCx(c.avvisi) + (g.auto ? h('Confronto', 'tu e automatico') + `<div>${conf}</div>` : '') + htmlPranzo(g)
     + h('Pranzo e cena', '') + `<table style="width:100%;border-collapse:collapse;text-align:right;font-size:13px"><tr class="mut"><th></th><th>Pranzo</th><th>Cena</th><th>Totale</th></tr>${tab}</table>`
-    + h('Contanti', '') + `<div class="li"><span>Uscite${(p && p.uscite || []).concat(g.mio.uscite || []).length ? ' · ' + esc((p && p.uscite || []).concat(g.mio.uscite || []).map(x => x.t).join(', ')) : ''}</span><b>${euro(c.uscite)}</b></div><div class="li"><span>Contanti attesi</span><b>${euro(c.attesi)}</b></div><div class="li"><span>Contanti che ho</span><b>${euro(g.contati)}</b></div><div class="li"><span>Differenza contanti</span>${tagDiff(c.diffContanti)}</div><div class="li"><span>Casse e incasso (fatture tolte)</span>${tagDiff(c.diffCasse)}</div>`
+    + h('Contanti', '') + `<div class="li"><span>Uscite${(p && p.uscite || []).concat(g.mio.uscite || []).length ? ' · ' + esc((p && p.uscite || []).concat(g.mio.uscite || []).map(x => x.t).join(', ')) : ''}</span><b>${euro(c.uscite)}</b></div><div class="li"><span>Contanti attesi</span><b>${euro(c.attesi)}</b></div><div class="li"><span>Contanti che ho</span><b>${euro(g.contati)}</b></div><div class="li"><span>Differenza contanti</span>${tagDiff(c.diffContanti)}</div><div class="li"><span>Casse e incasso (fatture tolte)</span>${tagDiff(c.diffCasse)}</div>` + htmlOk(g)
     + (ff.length ? h('Fatture', '') + ff.map(f => rigaFatt(f, '').replace('Fattura ', f.tipo === 'fineMese' ? 'Fine mese ' : 'Fattura ')).join('') : '') + (c.nr.length ? h('Non riscossi', '') + c.nr.map(x => rigaNr(x)).join('') : '') + (g.mio.note ? h('Note', '') + `<span>${esc(g.mio.note)}</span>` : '') + '<button class="btn g" id="cxModifica">Modifica la chiusura</button>';
 }
-$('#cxGiorno').addEventListener('input', e => { const k = e.target.dataset.cxf; if (k) bozzaCx(giornoNuovo(cxSel))[k] = e.target.value; });
+$('#cxGiorno').addEventListener('change', async e => {
+  if (e.target.id !== 'cxOk' || !F || !puoOk()) return; const g = giornoNuovo(cxSel), si = e.target.checked;
+  try { await entro(cassaSet(cxSel, { diffOk: si ? { chi: me.nome, ms: Date.now(), c: g.conti.diffContanti, k: g.conti.diffCasse } : null })); tic(true); toast(si ? 'Differenza confermata' : 'Conferma tolta'); } catch (x) { toast('Non salvato: riprova', 1); renderCassa(); }
+});
+$('#cxGiorno').addEventListener('input', e => { const k = e.target.dataset.cxf; if (k) { const z = bozzaCx(giornoNuovo(cxSel)); if (k === 'opCena') z.opT = 1; z[k] = e.target.value; } });
 $('#cxGiorno').addEventListener('click', async e => {
   if (!F || cxSel < DA_2027) return; const g = giornoNuovo(cxSel), q = s => e.target.closest(s);
   if (q('#cxModifica')) { cxB = null; cxMod = cxSel; renderCassa(); return scrollTo(0, 0); }
